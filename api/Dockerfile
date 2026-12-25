@@ -5,10 +5,10 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /build
 
-COPY api/pyproject.toml ./
+COPY api/requirements.txt ./
 
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip wheel --no-cache-dir --wheel-dir /wheels .
+    && pip wheel --no-cache-dir --require-hashes --wheel-dir /wheels -r requirements.txt
 
 FROM python:3.13-slim AS builder-dev
 
@@ -17,10 +17,10 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /build
 
-COPY api/pyproject.toml ./
+COPY api/requirements-dev.txt ./
 
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip wheel --no-cache-dir --wheel-dir /wheels ".[dev]"
+    && pip wheel --no-cache-dir --require-hashes --wheel-dir /wheels -r requirements-dev.txt
 
 FROM python:3.13-slim AS dev
 

@@ -15,6 +15,9 @@
   <img src="https://img.shields.io/badge/PostgreSQL-17-336791?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 17" />
   <img src="https://img.shields.io/badge/Redis-7-dc382d?style=flat-square&logo=redis&logoColor=white" alt="Redis 7" />
   <img src="https://img.shields.io/badge/Docker-Compose-2496ed?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat-square" alt="MIT License" />
+  </a>
 </p>
 
 API REST pública y versionada (`v1`) con las jugadas de ***The Playbook***, el libro humorístico de **Barney Stinson** en *How I Met Your Mother* (*HIMYM*).
@@ -125,3 +128,10 @@ docker compose exec api pytest -v
 docker compose exec api ruff check app tests
 docker compose exec api ruff format --check app tests
 ```
+
+## Licencia y seguridad
+
+- El código fuente se publica bajo licencia MIT en [LICENSE](LICENSE) (ver aviso sobre derechos de autor de terceros antes de publicar el contenido del libro en abierto).
+- Las dependencias Python están fijadas con hashes SHA-256 en [api/requirements.txt](api/requirements.txt) y [api/requirements-dev.txt](api/requirements-dev.txt).
+- Al publicar un tag semántico (`v1.0.0`), [.github/workflows/release.yml](.github/workflows/release.yml) construye y publica la imagen multi-arquitectura en `ghcr.io/himelmaj/playbook-api`.
+- El modelo de amenazas del proyecto vive en [THREAT-MODEL.md](THREAT-MODEL.md).
