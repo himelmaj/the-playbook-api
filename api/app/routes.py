@@ -1,10 +1,11 @@
 import math
 import random
+import time
 from typing import Any
 
 import orjson
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
-from sqlalchemy import asc, desc, func, or_, text
+from sqlalchemy import func, text
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -26,6 +27,15 @@ from app.models import (
 )
 
 router = APIRouter()
+
+_MAX_PG_INT32 = 2_147_483_647
+_HEALTH_CACHE_TTL_SECONDS = 2.0
+_health_cache: tuple[float, bool, bool] | None = None
+
+
+def reset_health_cache() -> None:
+    global _health_cache
+    _health_cache = None
 
 
 def _validate_rate_bounds(min_rate: float | None, max_rate: float | None) -> None:
@@ -67,8 +77,8 @@ def _parse_exclude_slugs(exclude: str | None) -> set[str]:
     return {item.strip().lower() for item in exclude.split(",") if item.strip()}
 
 
-def _apply_filters(
-    stmt: Any,
+def _filter_catalog(
+    catalog: list[dict[str, Any]],
     *,
     q: str | None = None,
     category: str | None = None,
@@ -77,40 +87,65 @@ def _apply_filters(
     only_numeric_rate: bool = False,
     has_callouts: bool | None = None,
     exclude_slugs: set[str] | None = None,
-) -> Any:
-    if q:
-        pattern = f"%{q.strip()}%"
-        stmt = stmt.where(
-            or_(
-                Play.title.ilike(pattern),
-                Play.slug.ilike(pattern),
-                Play.category.ilike(pattern),
-                Play.attracts.ilike(pattern),
-                Play.requirements.ilike(pattern),
+) -> list[dict[str, Any]]:
+    needle = q.strip().lower() if q else None
+    category_lower = category.strip().lower() if category else None
+    excluded = exclude_slugs or set()
+
+    matched: list[dict[str, Any]] = []
+    for item in catalog:
+        if category_lower is not None and (item.get("category") or "").lower() != category_lower:
+            continue
+
+        rate = item.get("success_rate")
+        if only_numeric_rate and rate is None:
+            continue
+        if min_success_rate is not None and (rate is None or float(rate) < min_success_rate):
+            continue
+        if max_success_rate is not None and (rate is None or float(rate) > max_success_rate):
+            continue
+
+        if has_callouts is True and not item.get("callouts"):
+            continue
+        if has_callouts is False and item.get("callouts"):
+            continue
+
+        if excluded and str(item.get("slug", "")).lower() in excluded:
+            continue
+
+        if needle is not None:
+            haystack = (
+                item.get("title") or "",
+                item.get("slug") or "",
+                item.get("category") or "",
+                item.get("attracts") or "",
+                item.get("requirements") or "",
             )
-        )
+            if not any(needle in field.lower() for field in haystack):
+                continue
 
-    if category:
-        stmt = stmt.where(Play.category.ilike(category.strip()))
+        matched.append(item)
 
-    if only_numeric_rate:
-        stmt = stmt.where(Play.success_rate.is_not(None))
+    return matched
 
-    if min_success_rate is not None:
-        stmt = stmt.where(Play.success_rate.is_not(None), Play.success_rate >= min_success_rate)
 
-    if max_success_rate is not None:
-        stmt = stmt.where(Play.success_rate.is_not(None), Play.success_rate <= max_success_rate)
+def _sort_catalog(
+    items: list[dict[str, Any]],
+    sort_by: SortField,
+    sort_order: SortOrder,
+) -> list[dict[str, Any]]:
+    descending = sort_order == SortOrder.DESC
+    if sort_by == SortField.ID:
+        return sorted(items, key=lambda item: int(item["id"]), reverse=descending)
 
-    if has_callouts is True:
-        stmt = stmt.where(func.jsonb_array_length(Play.callouts) > 0)
-    elif has_callouts is False:
-        stmt = stmt.where(func.jsonb_array_length(Play.callouts) == 0)
+    by_id = sorted(items, key=lambda item: int(item["id"]))
+    if sort_by == SortField.TITLE:
+        return sorted(by_id, key=lambda item: str(item["title"]).lower(), reverse=descending)
 
-    if exclude_slugs:
-        stmt = stmt.where(Play.slug.not_in(exclude_slugs))
-
-    return stmt
+    with_rate = [item for item in by_id if item.get("success_rate") is not None]
+    without_rate = [item for item in by_id if item.get("success_rate") is None]
+    with_rate.sort(key=lambda item: float(item["success_rate"]), reverse=descending)
+    return with_rate + without_rate
 
 
 async def _fetch_categories(session: AsyncSession) -> list[CategorySummary]:
@@ -170,6 +205,8 @@ async def _get_cached_catalog(
 async def get_random_play(
     category: str | None = Query(
         default=None,
+        min_length=1,
+        max_length=120,
         description="Filter by exact category name (case-insensitive).",
     ),
     min_success_rate: float | None = Query(
@@ -198,30 +235,16 @@ async def get_random_play(
 ) -> Response:
     _validate_rate_bounds(min_success_rate, max_success_rate)
     excluded = _parse_exclude_slugs(exclude)
-    category_lower = category.strip().lower() if category else None
 
     catalog, cache_status = await _get_cached_catalog(session, cache)
-    candidates = [
-        item
-        for item in catalog
-        if (category_lower is None or (item.get("category") or "").lower() == category_lower)
-        and (not only_numeric_rate or item.get("success_rate") is not None)
-        and (
-            min_success_rate is None
-            or (
-                item.get("success_rate") is not None
-                and float(item["success_rate"]) >= min_success_rate
-            )
-        )
-        and (
-            max_success_rate is None
-            or (
-                item.get("success_rate") is not None
-                and float(item["success_rate"]) <= max_success_rate
-            )
-        )
-        and item["slug"].lower() not in excluded
-    ]
+    candidates = _filter_catalog(
+        catalog,
+        category=category,
+        min_success_rate=min_success_rate,
+        max_success_rate=max_success_rate,
+        only_numeric_rate=only_numeric_rate,
+        exclude_slugs=excluded,
+    )
 
     if not candidates:
         raise HTTPException(
@@ -257,7 +280,7 @@ async def get_random_play(
 )
 async def list_plays(
     request: Request,
-    page: int = Query(default=1, ge=1, description="1-based page number."),
+    page: int = Query(default=1, ge=1, le=1000, description="1-based page number."),
     per_page: int = Query(default=15, ge=1, le=100, description="Items per page (1-100)."),
     q: str | None = Query(
         default=None,
@@ -269,6 +292,8 @@ async def list_plays(
     ),
     category: str | None = Query(
         default=None,
+        min_length=1,
+        max_length=120,
         description="Filter by exact category name (case-insensitive).",
     ),
     min_success_rate: float | None = Query(
@@ -297,74 +322,37 @@ async def list_plays(
     cache: CacheClient = Depends(get_cache),
 ) -> Response:
     _validate_rate_bounds(min_success_rate, max_success_rate)
-    cache_key = cache.make_key(
-        "plays:list",
-        page,
-        per_page,
-        (q or "").strip().lower(),
-        (category or "").strip().lower(),
-        min_success_rate,
-        max_success_rate,
-        only_numeric_rate,
-        has_callouts,
-        sort_by.value,
-        sort_order.value,
+    catalog, cache_status = await _get_cached_catalog(session, cache)
+
+    filtered = _filter_catalog(
+        catalog,
+        q=q,
+        category=category,
+        min_success_rate=min_success_rate,
+        max_success_rate=max_success_rate,
+        only_numeric_rate=only_numeric_rate,
+        has_callouts=has_callouts,
     )
-    cached_bytes = await cache.get_bytes(cache_key)
-    if cached_bytes is not None:
-        return _cached_json_response(request, cached_bytes, cache_status="HIT", max_age=60)
+    ordered = _sort_catalog(filtered, sort_by, sort_order)
 
-    filter_kwargs = {
-        "q": q,
-        "category": category,
-        "min_success_rate": min_success_rate,
-        "max_success_rate": max_success_rate,
-        "only_numeric_rate": only_numeric_rate,
-        "has_callouts": has_callouts,
-    }
-
-    column_map = {
-        SortField.ID: Play.id,
-        SortField.TITLE: Play.title,
-        SortField.SUCCESS_RATE: Play.success_rate,
-    }
-    primary = column_map[sort_by]
-    ordered = desc(primary) if sort_order == SortOrder.DESC else asc(primary)
-    data_stmt = _apply_filters(select(Play, func.count(Play.id).over()), **filter_kwargs)
-    if sort_by == SortField.SUCCESS_RATE:
-        data_stmt = data_stmt.order_by(ordered.nulls_last(), Play.id.asc())
-    elif sort_by == SortField.ID:
-        data_stmt = data_stmt.order_by(ordered)
-    else:
-        data_stmt = data_stmt.order_by(ordered, Play.id.asc())
-
-    results = (await session.exec(data_stmt.offset((page - 1) * per_page).limit(per_page))).all()
-    if results:
-        rows = [row[0] for row in results]
-        total = int(results[0][1])
-    elif page > 1:
-        rows = []
-        count_stmt = _apply_filters(select(func.count(Play.id)), **filter_kwargs)
-        total = int((await session.exec(count_stmt)).one() or 0)
-    else:
-        rows = []
-        total = 0
-
+    total = len(ordered)
     total_pages = math.ceil(total / per_page) if total > 0 else 0
-    payload = PaginatedPlays(
-        data=[PlayPublic.model_validate(row) for row in rows],
-        meta=PaginationMeta(
+    start = (page - 1) * per_page
+    page_items = ordered[start : start + per_page]
+
+    payload = {
+        "data": page_items,
+        "meta": PaginationMeta(
             page=page,
             per_page=per_page,
             total=total,
             total_pages=total_pages,
             has_next=page < total_pages,
             has_prev=page > 1 and total_pages > 0,
-        ),
-    )
-    raw = orjson.dumps(payload.model_dump(mode="json"))
-    await cache.set_bytes(cache_key, raw)
-    return _cached_json_response(request, raw, cache_status="MISS", max_age=60)
+        ).model_dump(mode="json"),
+    }
+    raw = orjson.dumps(payload)
+    return _cached_json_response(request, raw, cache_status=cache_status, max_age=60)
 
 
 @router.get(
@@ -391,26 +379,28 @@ async def get_play(
     cache: CacheClient = Depends(get_cache),
 ) -> Response:
     cleaned = identifier.strip()
-    cache_key = cache.make_key("plays:detail", cleaned.lower())
-    cached_bytes = await cache.get_bytes(cache_key)
-    if cached_bytes is not None:
-        return _cached_json_response(request, cached_bytes, cache_status="HIT", max_age=300)
+    catalog, cache_status = await _get_cached_catalog(session, cache)
 
-    stmt = (
-        select(Play).where(Play.id == int(cleaned))
-        if cleaned.isdigit()
-        else select(Play).where(Play.slug == cleaned.lower())
-    )
-    play = (await session.exec(stmt)).first()
-    if play is None:
+    matched: dict[str, Any] | None = None
+    if cleaned.isascii() and cleaned.isdigit():
+        play_id = int(cleaned)
+        if 1 <= play_id <= _MAX_PG_INT32:
+            matched = next((item for item in catalog if int(item["id"]) == play_id), None)
+    else:
+        slug_lower = cleaned.lower()
+        matched = next(
+            (item for item in catalog if str(item["slug"]).lower() == slug_lower),
+            None,
+        )
+
+    if matched is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Play '{identifier}' not found.",
         )
 
-    raw = orjson.dumps(PlayPublic.model_validate(play).model_dump(mode="json"))
-    await cache.set_bytes(cache_key, raw)
-    return _cached_json_response(request, raw, cache_status="MISS", max_age=300)
+    raw = orjson.dumps(matched)
+    return _cached_json_response(request, raw, cache_status=cache_status, max_age=300)
 
 
 @router.get(
@@ -539,13 +529,20 @@ async def health_check(
     cache: CacheClient = Depends(get_cache),
     settings: Settings = Depends(get_settings),
 ) -> HealthResponse:
-    db_ok = True
-    try:
-        await session.exec(text("SELECT 1"))
-    except Exception:
-        db_ok = False
+    global _health_cache
+    now = time.monotonic()
+    if _health_cache is not None and now - _health_cache[0] < _HEALTH_CACHE_TTL_SECONDS:
+        _, db_ok, cache_ok = _health_cache
+    else:
+        db_ok = True
+        try:
+            await session.exec(text("SELECT 1"))
+        except Exception:
+            db_ok = False
 
-    cache_ok = await cache.ping()
+        cache_ok = await cache.ping()
+        _health_cache = (now, db_ok, cache_ok)
+
     if not db_ok:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
 

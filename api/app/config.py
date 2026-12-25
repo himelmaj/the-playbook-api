@@ -29,6 +29,15 @@ class Settings(BaseSettings):
     rate_limit_requests: int = Field(default=60, ge=1)
     rate_limit_window_seconds: int = Field(default=60, ge=1)
     trust_proxy_headers: bool = False
+    trusted_proxies: list[str] = Field(
+        default_factory=lambda: [
+            "127.0.0.1/32",
+            "::1/128",
+            "10.0.0.0/8",
+            "172.16.0.0/12",
+            "192.168.0.0/16",
+        ]
+    )
     seed_on_startup: bool = True
 
     plays_json_path: Path = Path("/app/data/plays.json")

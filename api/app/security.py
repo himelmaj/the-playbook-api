@@ -1,3 +1,4 @@
+import ipaddress
 import re
 import time
 import uuid
@@ -21,6 +22,36 @@ _LANDING_CSP = (
 )
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
+type IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+
+def parse_trusted_networks(entries: list[str]) -> tuple[IPNetwork, ...]:
+    networks: list[IPNetwork] = []
+    for raw in entries:
+        trimmed = raw.strip()
+        if not trimmed:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(trimmed, strict=False))
+        except ValueError:
+            continue
+    return tuple(networks)
+
+
+def _normalize_ip(raw: str) -> str | None:
+    try:
+        return ipaddress.ip_address(raw.strip()).compressed
+    except ValueError:
+        return None
+
+
+def _is_in_networks(ip_str: str, networks: tuple[IPNetwork, ...]) -> bool:
+    try:
+        addr = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return False
+    return any(addr in net for net in networks)
+
 
 def resolve_request_id(headers: Headers) -> str:
     incoming = headers.get("x-request-id")
@@ -29,20 +60,69 @@ def resolve_request_id(headers: Headers) -> str:
     return uuid.uuid4().hex
 
 
-def extract_client_ip(scope: Scope, headers: Headers, trust_proxy_headers: bool) -> str:
-    if trust_proxy_headers:
+def extract_client_ip(
+    scope: Scope,
+    headers: Headers,
+    trust_proxy_headers: bool,
+    trusted_networks: tuple[IPNetwork, ...] = (),
+) -> str:
+    client = scope.get("client")
+    peer_raw = str(client[0]) if client and client[0] else ""
+    peer_ip = _normalize_ip(peer_raw)
+
+    if trust_proxy_headers and peer_ip is not None and _is_in_networks(peer_ip, trusted_networks):
         forwarded = headers.get("x-forwarded-for")
         if forwarded:
-            first = forwarded.split(",")[0].strip()
-            if first:
-                return first
+            last_valid: str | None = None
+            for part in reversed(forwarded.split(",")):
+                parsed = _normalize_ip(part)
+                if parsed is None:
+                    break
+                last_valid = parsed
+                if not _is_in_networks(parsed, trusted_networks):
+                    return parsed
+            if last_valid is not None:
+                return last_valid
+
         real_ip = headers.get("x-real-ip")
-        if real_ip and real_ip.strip():
-            return real_ip.strip()
-    client = scope.get("client")
-    if client and client[0]:
-        return str(client[0])
-    return "unknown"
+        if real_ip:
+            parsed_real = _normalize_ip(real_ip)
+            if parsed_real is not None:
+                return parsed_real
+
+    if peer_ip is not None:
+        return peer_ip
+    return peer_raw or "unknown"
+
+
+class InMemoryRateLimiter:
+    def __init__(self, max_entries: int = 10_000) -> None:
+        self._max_entries = max_entries
+        self._buckets: dict[str, tuple[int, float]] = {}
+
+    def check(self, client_key: str, limit: int, window_seconds: int) -> tuple[bool, int, int, int]:
+        now = time.monotonic()
+        if len(self._buckets) >= self._max_entries and client_key not in self._buckets:
+            expired = [key for key, (_, expires) in self._buckets.items() if expires <= now]
+            for key in expired:
+                del self._buckets[key]
+            if len(self._buckets) >= self._max_entries:
+                self._buckets.clear()
+
+        entry = self._buckets.get(client_key)
+        if entry is None or entry[1] <= now:
+            count = 1
+            expires = now + window_seconds
+        else:
+            count = entry[0] + 1
+            expires = entry[1]
+        self._buckets[client_key] = (count, expires)
+
+        ttl = max(int(expires - now + 0.999), 1)
+        allowed = count <= limit
+        remaining = max(limit - count, 0)
+        reset_at = int(time.time()) + ttl
+        return allowed, remaining, reset_at, ttl
 
 
 def apply_security_headers(headers: MutableHeaders, path: str, enable_hsts: bool) -> None:
@@ -62,6 +142,10 @@ class SecurityAndRateLimitMiddleware:
         self._cache = cache
         self._settings = settings
         self._enable_hsts = settings.public_base_url.lower().startswith("https://")
+        self._api_prefix = settings.api_prefix.rstrip("/")
+        self._health_path = f"{self._api_prefix}/health"
+        self._trusted_networks = parse_trusted_networks(settings.trusted_proxies)
+        self._fallback_limiter = InMemoryRateLimiter()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -75,23 +159,34 @@ class SecurityAndRateLimitMiddleware:
         request_id = resolve_request_id(req_headers)
         scope.setdefault("state", {})["request_id"] = request_id
 
-        is_v1 = path.startswith("/api/v1")
+        is_api = path == self._api_prefix or path.startswith(f"{self._api_prefix}/")
         is_rate_limited = (
             self._settings.rate_limit_enabled
-            and is_v1
-            and path != "/api/v1/health"
+            and is_api
+            and path != self._health_path
             and method not in {"OPTIONS", "HEAD"}
         )
 
         rate_info: tuple[bool, int, int, int] | None = None
         if is_rate_limited:
-            client_ip = extract_client_ip(scope, req_headers, self._settings.trust_proxy_headers)
+            client_ip = extract_client_ip(
+                scope,
+                req_headers,
+                self._settings.trust_proxy_headers,
+                self._trusted_networks,
+            )
             rate_info = await self._cache.check_rate_limit(
                 client_ip,
                 self._settings.rate_limit_requests,
                 self._settings.rate_limit_window_seconds,
             )
-            if rate_info is not None and not rate_info[0]:
+            if rate_info is None:
+                rate_info = self._fallback_limiter.check(
+                    client_ip,
+                    self._settings.rate_limit_requests,
+                    self._settings.rate_limit_window_seconds,
+                )
+            if not rate_info[0]:
                 _, remaining, reset_at, retry_after = rate_info
                 body = orjson.dumps(
                     {
@@ -130,7 +225,7 @@ class SecurityAndRateLimitMiddleware:
                 resp_headers = MutableHeaders(scope=message)
                 resp_headers["X-Request-ID"] = request_id
                 resp_headers["X-Process-Time-Ms"] = f"{(time.perf_counter() - started) * 1000:.2f}"
-                if is_v1:
+                if is_api:
                     resp_headers["X-API-Version"] = "v1"
                 if rate_info is not None:
                     _, remaining, reset_at, _ = rate_info

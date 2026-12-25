@@ -12,9 +12,9 @@ from app.seed import seed_plays
 async def seeded_database() -> AsyncIterator[None]:
     await seed_plays()
     await cache.connect()
-    await cache.invalidate_all()
+    await cache.invalidate_all(include_rate_limits=True)
     yield
-    await cache.invalidate_all()
+    await cache.invalidate_all(include_rate_limits=True)
     await cache.close()
 
 

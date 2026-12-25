@@ -2,6 +2,8 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: always
+    mem_limit: 512m
+    pids_limit: 128
     security_opt:
       - no-new-privileges:true
     environment:
@@ -24,6 +26,8 @@ services:
   redis:
     image: redis:7-alpine
     restart: always
+    mem_limit: 256m
+    pids_limit: 64
     security_opt:
       - no-new-privileges:true
     command:
@@ -37,12 +41,12 @@ services:
       - --requirepass
       - "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 10
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
     logging:
       driver: json-file
       options:
@@ -59,8 +63,12 @@ services:
         API_VERSION: ${API_VERSION:-1.0.0}
     restart: always
     read_only: true
+    mem_limit: 512m
+    pids_limit: 128
+    cap_drop:
+      - ALL
     tmpfs:
-      - /tmp
+      - /tmp:rw,noexec,nosuid,size=32m
     security_opt:
       - no-new-privileges:true
     depends_on:
@@ -82,7 +90,8 @@ services:
       RATE_LIMIT_REQUESTS: ${RATE_LIMIT_REQUESTS:-60}
       RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
       TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-true}
-      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-["*"]}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-["127.0.0.1/32","::1/128","10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"]}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:?Set ALLOWED_HOSTS in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-["*"]}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-playbook}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-playbook}
       REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0
@@ -90,7 +99,7 @@ services:
     ports:
       - "${API_BIND_IP:-127.0.0.1}:${API_PORT:-8000}:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import os, urllib.parse, urllib.request; host = urllib.parse.urlparse(os.environ.get('PUBLIC_BASE_URL', 'http://127.0.0.1:8000')).netloc or '127.0.0.1:8000'; req = urllib.request.Request('http://127.0.0.1:8000/api/v1/health', headers={'Host': host}); urllib.request.urlopen(req, timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 5

@@ -56,7 +56,7 @@ EXPOSE 8000
 STOPSIGNAL SIGTERM
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"
+    CMD python -c "import os, urllib.parse, urllib.request; host = urllib.parse.urlparse(os.environ.get('PUBLIC_BASE_URL', 'http://127.0.0.1:8000')).netloc or '127.0.0.1:8000'; req = urllib.request.Request('http://127.0.0.1:8000/api/v1/health', headers={'Host': host}); urllib.request.urlopen(req, timeout=3)"
 
 CMD ["sh", "-c", "python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${UVICORN_WORKERS:-2} --loop uvloop --http httptools --timeout-keep-alive 30 --limit-concurrency 200"]
 
@@ -94,6 +94,6 @@ EXPOSE 8000
 STOPSIGNAL SIGTERM
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"
+    CMD python -c "import os, urllib.parse, urllib.request; host = urllib.parse.urlparse(os.environ.get('PUBLIC_BASE_URL', 'http://127.0.0.1:8000')).netloc or '127.0.0.1:8000'; req = urllib.request.Request('http://127.0.0.1:8000/api/v1/health', headers={'Host': host}); urllib.request.urlopen(req, timeout=3)"
 
 CMD ["sh", "-c", "python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${UVICORN_WORKERS:-2} --loop uvloop --http httptools --timeout-keep-alive 30 --limit-concurrency 200"]

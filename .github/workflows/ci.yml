@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [master]
 
+permissions:
+  contents: read
+
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
@@ -79,7 +82,7 @@ jobs:
       - name: Validate Docker Compose configs
         run: |
           docker compose config --quiet
-          POSTGRES_PASSWORD=ci REDIS_PASSWORD=ci PUBLIC_BASE_URL=https://api.example.com docker compose -f docker-compose.prod.yml config --quiet
+          POSTGRES_PASSWORD=ci REDIS_PASSWORD=ci PUBLIC_BASE_URL=https://api.example.com ALLOWED_HOSTS='["api.example.com"]' docker compose -f docker-compose.prod.yml config --quiet
 
       - name: Build production API image
         run: docker build -f api/Dockerfile --target production --build-arg API_VERSION=1.0.0 -t playbook-api:prod-ci .

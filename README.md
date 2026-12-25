@@ -102,6 +102,7 @@ Puedes copiar [.env.example](.env.example) a `.env` para personalizar los valore
 | `PUBLIC_BASE_URL` | `http://localhost:8000` | URL base HTTPS para canonicals, `robots.txt`, `sitemap.xml` y HSTS. |
 | `RATE_LIMIT_REQUESTS` | `60` | Máximo de peticiones por IP en cada ventana (`RATE_LIMIT_WINDOW_SECONDS`). |
 | `TRUST_PROXY_HEADERS` | `false` | Activar (`true`) solo detrás de un proxy inverso de confianza. |
+| `TRUSTED_PROXIES` | redes locales | CIDRs de proxies desde los que se aceptan cabeceras `X-Forwarded-For` / `X-Real-IP`. |
 | `CACHE_TTL_SECONDS` | `300` | TTL de la caché Redis en segundos. |
 | `ALLOWED_HOSTS` | `["*"]` | Lista de hosts permitidos (`TrustedHostMiddleware`). |
 | `UVICORN_WORKERS` | `2` | Número de workers de Uvicorn. |

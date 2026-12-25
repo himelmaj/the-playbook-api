@@ -60,7 +60,7 @@ services:
     ports:
       - "${API_PORT:-8000}:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import os, urllib.parse, urllib.request; host = urllib.parse.urlparse(os.environ.get('PUBLIC_BASE_URL', 'http://127.0.0.1:8000')).netloc or '127.0.0.1:8000'; req = urllib.request.Request('http://127.0.0.1:8000/api/v1/health', headers={'Host': host}); urllib.request.urlopen(req, timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 5

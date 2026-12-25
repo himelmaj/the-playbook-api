@@ -115,10 +115,8 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    if settings.allowed_hosts and settings.allowed_hosts != ["*"]:
-        application.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
-
     application.add_middleware(GZipMiddleware, minimum_size=500)
+    application.add_middleware(SecurityAndRateLimitMiddleware, cache=cache, settings=settings)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -126,7 +124,8 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "HEAD", "OPTIONS"],
         allow_headers=["*"],
     )
-    application.add_middleware(SecurityAndRateLimitMiddleware, cache=cache, settings=settings)
+    if settings.allowed_hosts and settings.allowed_hosts != ["*"]:
+        application.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 
     def _req_id(request: Request) -> str | None:
         return getattr(request.state, "request_id", None)

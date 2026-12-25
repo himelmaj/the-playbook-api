@@ -1,9 +1,12 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
+from starlette.datastructures import Headers
 
 from app.cache import cache
 from app.config import Settings
 from app.main import create_app
+from app.routes import reset_health_cache
+from app.security import extract_client_ip, parse_trusted_networks
 from app.seed import seed_plays
 
 
@@ -206,7 +209,7 @@ async def test_seed_is_idempotent() -> None:
 
 @pytest.mark.asyncio
 async def test_security_headers_and_rate_limit(client: AsyncClient) -> None:
-    await cache.invalidate_all()
+    await cache.invalidate_all(include_rate_limits=True)
 
     landing = await client.get("/")
     assert landing.status_code == 200
@@ -242,7 +245,7 @@ async def test_security_headers_and_rate_limit(client: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_rate_limit_returns_429_with_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
-    await cache.invalidate_all()
+    await cache.invalidate_all(include_rate_limits=True)
     tight_settings = Settings(rate_limit_requests=2, rate_limit_window_seconds=30)
     monkeypatch.setattr("app.main.get_settings", lambda: tight_settings)
     limited_app = create_app()
@@ -252,7 +255,10 @@ async def test_rate_limit_returns_429_with_retry_after(monkeypatch: pytest.Monke
     ) as limited_client:
         r1 = await limited_client.get("/api/v1/categories")
         r2 = await limited_client.get("/api/v1/categories")
-        r3 = await limited_client.get("/api/v1/categories")
+        r3 = await limited_client.get(
+            "/api/v1/categories",
+            headers={"Origin": "https://frontend.example"},
+        )
 
     assert r1.status_code == 200
     assert r2.status_code == 200
@@ -260,6 +266,7 @@ async def test_rate_limit_returns_429_with_retry_after(monkeypatch: pytest.Monke
     assert int(r3.headers["retry-after"]) >= 1
     assert r3.headers["x-ratelimit-remaining"] == "0"
     assert r3.headers["x-content-type-options"] == "nosniff"
+    assert r3.headers["access-control-allow-origin"] == "*"
     assert r3.headers["x-request-id"]
     assert r3.json()["status"] == 429
     assert r3.json()["request_id"] == r3.headers["x-request-id"]
@@ -269,6 +276,7 @@ async def test_rate_limit_returns_429_with_retry_after(monkeypatch: pytest.Monke
 async def test_request_id_and_production_settings(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    reset_health_cache()
     custom = await client.get("/api/v1/health", headers={"X-Request-ID": "req-abc-123"})
     assert custom.status_code == 200
     assert custom.headers["x-request-id"] == "req-abc-123"
@@ -286,3 +294,62 @@ async def test_request_id_and_production_settings(
     ) as evil_client:
         blocked = await evil_client.get("/api/v1/health")
     assert blocked.status_code == 400
+
+    async with AsyncClient(
+        transport=ASGITransport(app=strict_app), base_url="http://127.0.0.1:8000"
+    ) as health_client:
+        allowed = await health_client.get("/api/v1/health", headers={"Host": "api.example.com"})
+    assert allowed.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_proxy_header_spoofing_and_input_hardening(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    trusted = parse_trusted_networks(["127.0.0.1/32", "172.16.0.0/12"])
+
+    spoofed_behind_proxy = extract_client_ip(
+        {"type": "http", "client": ("172.18.0.2", 50000)},
+        Headers({"x-forwarded-for": "spoof-random, 198.51.100.9, 203.0.113.50"}),
+        trust_proxy_headers=True,
+        trusted_networks=trusted,
+    )
+    assert spoofed_behind_proxy == "203.0.113.50"
+
+    direct_untrusted_peer = extract_client_ip(
+        {"type": "http", "client": ("203.0.113.77", 50000)},
+        Headers({"x-forwarded-for": "198.51.100.1", "x-real-ip": "198.51.100.2"}),
+        trust_proxy_headers=True,
+        trusted_networks=trusted,
+    )
+    assert direct_untrusted_peer == "203.0.113.77"
+
+    unicode_digit = await client.get("/api/v1/plays/%C2%B2")
+    assert unicode_digit.status_code == 404
+
+    huge_id = await client.get("/api/v1/plays/99999999999999999999")
+    assert huge_id.status_code == 404
+
+    huge_page = await client.get("/api/v1/plays?page=999999")
+    assert huge_page.status_code == 422
+
+    wildcard_category = await client.get("/api/v1/plays?category=%25")
+    assert wildcard_category.status_code == 200
+    assert wildcard_category.json()["meta"]["total"] == 0
+
+    await cache.invalidate_all(include_rate_limits=True)
+    fallback_settings = Settings(
+        api_prefix="/api/v2",
+        rate_limit_requests=1,
+        rate_limit_window_seconds=30,
+    )
+    monkeypatch.setattr("app.main.get_settings", lambda: fallback_settings)
+    monkeypatch.setattr(cache, "_client", None)
+    fallback_app = create_app()
+    async with AsyncClient(
+        transport=ASGITransport(app=fallback_app), base_url="http://testserver"
+    ) as fallback_client:
+        first = await fallback_client.get("/api/v2/categories")
+        second = await fallback_client.get("/api/v2/categories")
+    assert first.status_code == 200
+    assert second.status_code == 429

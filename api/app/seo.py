@@ -18,6 +18,13 @@ def _base_url(settings: Settings) -> str:
     return settings.public_base_url.rstrip("/")
 
 
+def _etag_matches(request: Request, etag: str) -> bool:
+    inm = request.headers.get("if-none-match")
+    if not inm:
+        return False
+    return any(tag.strip() in {etag, "*"} for tag in inm.split(","))
+
+
 @seo_router.get("/", response_class=HTMLResponse)
 async def landing_page(
     request: Request,
@@ -31,7 +38,7 @@ async def landing_page(
     if cached_html is not None:
         etag = make_etag(cached_html)
         headers = {"Cache-Control": "public, max-age=300", "X-Cache": "HIT", "ETag": etag}
-        if request.headers.get("if-none-match") == etag:
+        if _etag_matches(request, etag):
             return Response(status_code=304, headers=headers)
         return Response(content=cached_html, media_type="text/html; charset=utf-8", headers=headers)
 
@@ -71,7 +78,7 @@ async def landing_page(
             "termsOfService": f"{base}/docs",
         },
         ensure_ascii=False,
-    )
+    ).replace("<", "\\u003c")
 
     html = f"""<!DOCTYPE html>
 <html lang="es">
@@ -320,7 +327,7 @@ async def landing_page(
     await cache.set_bytes(cache_key, raw_html, ttl=300)
     etag = make_etag(raw_html)
     headers = {"Cache-Control": "public, max-age=300", "X-Cache": "MISS", "ETag": etag}
-    if request.headers.get("if-none-match") == etag:
+    if _etag_matches(request, etag):
         return Response(status_code=304, headers=headers)
     return Response(content=raw_html, media_type="text/html; charset=utf-8", headers=headers)
 

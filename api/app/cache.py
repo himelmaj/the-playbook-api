@@ -106,15 +106,18 @@ class CacheClient:
             logger.warning("Redis rate limit failed for client=%s: %s", client_key, exc)
             return None
 
-    async def invalidate_all(self) -> int:
+    async def invalidate_all(self, *, include_rate_limits: bool = False) -> int:
         if self._client is None:
             return 0
         deleted = 0
+        rate_limit_prefix = f"{self._prefix}:ratelimit:".encode()
         try:
             cursor = 0
             pattern = f"{self._prefix}:*"
             while True:
                 cursor, keys = await self._client.scan(cursor=cursor, match=pattern, count=200)
+                if not include_rate_limits:
+                    keys = [key for key in keys if not key.startswith(rate_limit_prefix)]
                 if keys:
                     deleted += await self._client.delete(*keys)
                 if cursor == 0:
