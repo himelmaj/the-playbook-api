@@ -45,7 +45,7 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
 
     docs = await client.get("/docs")
     assert docs.status_code == 200
-    assert "Playbook API" in docs.text
+    assert "The Playbook API" in docs.text
 
     redoc = await client.get("/redoc")
     assert redoc.status_code == 200
@@ -62,7 +62,7 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     spec = await client.get("/openapi.json")
     assert spec.status_code == 200
     doc = spec.json()
-    assert doc["info"]["title"] == "Playbook API"
+    assert doc["info"]["title"] == "The Playbook API"
     assert doc["info"]["version"] == "1.0.0"
     assert "Barney Stinson" in doc["info"]["description"]
     assert "/api/v1/plays" in doc["paths"]

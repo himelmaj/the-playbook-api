@@ -434,7 +434,7 @@ async def list_categories(
     "/stats",
     response_model=PlaybookStats,
     tags=["Analytics"],
-    summary="Get Playbook statistics",
+    summary="Get The Playbook statistics",
     description=(
         "Return aggregate metrics across the catalog including average/min/max success_rate, "
         "top and lowest rated plays, and category breakdowns."

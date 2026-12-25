@@ -1,12 +1,12 @@
-# Playbook API — The Playbook REST API (Barney Stinson / HIMYM)
+# The Playbook API — REST API for Barney Stinson's The Playbook (HIMYM)
 
 <p align="center">
   <img src="assets/the-playbook.jpg" alt="Barney Stinson holding The Playbook from How I Met Your Mother" width="420" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/himelmaj/playbook-api/actions/workflows/ci.yml">
-    <img src="https://github.com/himelmaj/playbook-api/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI" />
+  <a href="https://github.com/himelmaj/the-playbook-api/actions/workflows/ci.yml">
+    <img src="https://github.com/himelmaj/the-playbook-api/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI" />
   </a>
   <img src="https://img.shields.io/badge/version-1.0.0-0ea5e9?style=flat-square" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/Python-3.13-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.13" />
@@ -32,8 +32,8 @@ Each play is structured in JSON with category metadata, requirements, preparatio
 Requirements: **Docker** and **Docker Compose**.
 
 ```bash
-git clone https://github.com/himelmaj/playbook-api.git
-cd playbook-api
+git clone https://github.com/himelmaj/the-playbook-api.git
+cd the-playbook-api
 docker compose up -d --build
 ```
 
@@ -133,5 +133,5 @@ docker compose exec api ruff format --check app tests
 
 - Original source code is licensed under the MIT License in [LICENSE](LICENSE); third-party content is documented in [NOTICE](NOTICE).
 - Python dependencies are pinned with SHA-256 hashes in [api/requirements.txt](api/requirements.txt) and [api/requirements-dev.txt](api/requirements-dev.txt).
-- Pushing a semantic version tag (`v1.0.0`) runs [.github/workflows/release.yml](.github/workflows/release.yml) to build and publish a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/himelmaj/playbook-api`.
+- Pushing a semantic version tag (`v1.0.0`) runs [.github/workflows/release.yml](.github/workflows/release.yml) to build and publish a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/himelmaj/the-playbook-api`.
 - The project threat model is documented in [THREAT-MODEL.md](THREAT-MODEL.md).

@@ -1,5 +1,5 @@
 [project]
-name = "playbook-api"
+name = "the-playbook-api"
 version = "1.0.0"
 description = "FastAPI + SQLModel REST API for The Playbook backed by PostgreSQL and Redis."
 requires-python = ">=3.13"

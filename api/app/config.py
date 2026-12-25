@@ -12,7 +12,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Playbook API"
+    app_name: str = "The Playbook API"
     app_env: str = "production"
     api_version: str = "1.0.0"
     api_prefix: str = "/api/v1"
@@ -20,10 +20,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_format: str = "json"
 
-    database_url: str = "postgresql+asyncpg://playbook:playbook@localhost:5432/playbook"
+    database_url: str = "postgresql+asyncpg://the_playbook:the_playbook@localhost:5432/the_playbook"
     redis_url: str = "redis://localhost:6379/0"
     cache_ttl_seconds: int = Field(default=300, ge=0)
-    cache_prefix: str = "playbook:v1"
+    cache_prefix: str = "the_playbook:v1"
 
     rate_limit_enabled: bool = True
     rate_limit_requests: int = Field(default=60, ge=1)

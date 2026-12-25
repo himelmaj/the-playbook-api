@@ -1,8 +1,8 @@
-# Threat model: Playbook API
+# Threat model: The Playbook API
 <!-- threat-model-format: 1 -->
 
 ## System
-Playbook API is an unauthenticated, read-only public REST API serving a structured catalog of 36 plays from PostgreSQL 17 and Redis 7 via FastAPI, SQLModel, and Uvicorn. In production (`docker-compose.prod.yml`), the API container runs as non-root with a read-only root filesystem behind a reverse proxy terminating TLS (assumed). PostgreSQL and Redis stay on an internal Docker network without published host ports. Tests (`api/tests/**`), local dev Compose (`docker-compose.yml`), `.env*.example`, and `README.md` do not ship in the production image.
+The Playbook API is an unauthenticated, read-only public REST API serving a structured catalog of 36 plays from PostgreSQL 17 and Redis 7 via FastAPI, SQLModel, and Uvicorn. In production (`docker-compose.prod.yml`), the API container runs as non-root with a read-only root filesystem behind a reverse proxy terminating TLS (assumed). PostgreSQL and Redis stay on an internal Docker network without published host ports. Tests (`api/tests/**`), local dev Compose (`docker-compose.yml`), `.env*.example`, and `README.md` do not ship in the production image.
 
 ## Principals
 - P1 Public HTTP client: unauthenticated remote caller on the internet. Controls: HTTP method, path, query parameters, request headers (`Host`, `Origin`, `If-None-Match`, `X-Request-ID`, `X-Forwarded-For`, `X-Real-IP`). Trusted for: nothing (read-only access within rate limits).
@@ -25,7 +25,7 @@ Playbook API is an unauthenticated, read-only public REST API serving a structur
   Reason: accepted risk (intentionally public read-only API). Source: `README.md`.
 - N2 Non-cryptographic PRNG (`random.choice`) in `/api/v1/plays/random`.
   Reason: accepted risk (non-security catalog selection). Source: `api/app/routes.py`.
-- N3 Weak default local credentials (`playbook:playbook`) in `docker-compose.yml`, `.env.example`, or `api/app/config.py` when `docker-compose.prod.yml` requires explicit passwords.
+- N3 Weak default local credentials (`the_playbook:the_playbook`) in `docker-compose.yml`, `.env.example`, or `api/app/config.py` when `docker-compose.prod.yml` requires explicit passwords.
   Reason: does not ship as production deployment config (assumed). Source: `docker-compose.prod.yml`.
 
 ## Validation

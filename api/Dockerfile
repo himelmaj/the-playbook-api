@@ -26,7 +26,7 @@ FROM python:3.13-slim AS dev
 
 ARG API_VERSION=1.0.0
 
-LABEL org.opencontainers.image.title="playbook-api"
+LABEL org.opencontainers.image.title="the-playbook-api"
 LABEL org.opencontainers.image.version="${API_VERSION}"
 
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -64,7 +64,7 @@ FROM python:3.13-slim AS production
 
 ARG API_VERSION=1.0.0
 
-LABEL org.opencontainers.image.title="playbook-api"
+LABEL org.opencontainers.image.title="the-playbook-api"
 LABEL org.opencontainers.image.version="${API_VERSION}"
 
 ENV PYTHONDONTWRITEBYTECODE=1

@@ -7,13 +7,13 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-playbook}
-      POSTGRES_USER: ${POSTGRES_USER:-playbook}
+      POSTGRES_DB: ${POSTGRES_DB:-the_playbook}
+      POSTGRES_USER: ${POSTGRES_USER:-the_playbook}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-playbook} -d ${POSTGRES_DB:-playbook}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-the_playbook} -d ${POSTGRES_DB:-the_playbook}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -54,7 +54,7 @@ services:
         max-file: "3"
 
   api:
-    image: playbook-api:${API_VERSION:-1.0.0}
+    image: the-playbook-api:${API_VERSION:-1.0.0}
     build:
       context: .
       dockerfile: api/Dockerfile
@@ -77,7 +77,7 @@ services:
       redis:
         condition: service_healthy
     environment:
-      APP_NAME: ${APP_NAME:-Playbook API}
+      APP_NAME: ${APP_NAME:-The Playbook API}
       APP_ENV: production
       API_VERSION: ${API_VERSION:-1.0.0}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}
@@ -93,7 +93,7 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-["127.0.0.1/32","::1/128"]}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:?Set ALLOWED_HOSTS in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-["*"]}
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-playbook}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-playbook}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-the_playbook}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-the_playbook}
       REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0
       PLAYS_JSON_PATH: /app/data/plays.json
     ports:
