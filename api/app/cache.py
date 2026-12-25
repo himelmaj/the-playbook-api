@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import time
 from typing import Any
 
 import orjson
@@ -10,6 +11,19 @@ from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
+_RATE_LIMIT_LUA = """
+local current = redis.call("INCR", KEYS[1])
+if current == 1 then
+    redis.call("EXPIRE", KEYS[1], tonumber(ARGV[1]))
+end
+local ttl = redis.call("TTL", KEYS[1])
+if ttl < 0 then
+    ttl = tonumber(ARGV[1])
+    redis.call("EXPIRE", KEYS[1], ttl)
+end
+return {current, ttl}
+"""
+
 
 class CacheClient:
     def __init__(self, url: str, prefix: str, default_ttl: int) -> None:
@@ -17,6 +31,10 @@ class CacheClient:
         self._prefix = prefix
         self._default_ttl = default_ttl
         self._client: Redis | None = None
+
+    @property
+    def is_connected(self) -> bool:
+        return self._client is not None
 
     async def connect(self) -> None:
         if self._client is None:
@@ -56,6 +74,24 @@ class CacheClient:
             await self._client.set(key, orjson.dumps(value), ex=effective_ttl)
         except RedisError as exc:
             logger.warning("Redis SET failed for key=%s: %s", key, exc)
+
+    async def check_rate_limit(
+        self, client_key: str, limit: int, window_seconds: int
+    ) -> tuple[bool, int, int, int] | None:
+        if self._client is None:
+            return None
+        redis_key = self.make_key("ratelimit", client_key)
+        try:
+            result = await self._client.eval(_RATE_LIMIT_LUA, 1, redis_key, window_seconds)
+            count = int(result[0])
+            ttl = max(int(result[1]), 1)
+            allowed = count <= limit
+            remaining = max(limit - count, 0)
+            reset_at = int(time.time()) + ttl
+            return allowed, remaining, reset_at, ttl
+        except RedisError as exc:
+            logger.warning("Redis rate limit failed for client=%s: %s", client_key, exc)
+            return None
 
     async def invalidate_all(self) -> int:
         if self._client is None:

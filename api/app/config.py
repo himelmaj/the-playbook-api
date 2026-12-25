@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     cache_ttl_seconds: int = Field(default=300, ge=0)
     cache_prefix: str = "playbook:v1"
 
+    rate_limit_enabled: bool = True
+    rate_limit_requests: int = Field(default=60, ge=1)
+    rate_limit_window_seconds: int = Field(default=60, ge=1)
+    trust_proxy_headers: bool = False
+
     plays_json_path: Path = Path("/app/data/plays.json")
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
 

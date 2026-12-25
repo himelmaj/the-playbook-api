@@ -78,9 +78,12 @@ async def seed_plays(path: Path | None = None) -> int:
         await session.exec(upsert_stmt)
         await session.commit()
 
-    await cache.connect()
+    was_connected = cache.is_connected
+    if not was_connected:
+        await cache.connect()
     await cache.invalidate_all()
-    await cache.close()
+    if not was_connected:
+        await cache.close()
 
     return len(rows)
 

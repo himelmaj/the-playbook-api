@@ -1,7 +1,9 @@
 import pytest
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 
 from app.cache import cache
+from app.config import Settings
+from app.main import create_app
 from app.seed import seed_plays
 
 
@@ -185,3 +187,62 @@ async def test_seed_is_idempotent() -> None:
     count_second = await seed_plays()
     assert count_first == 36
     assert count_second == 36
+
+
+@pytest.mark.asyncio
+async def test_security_headers_and_rate_limit(client: AsyncClient) -> None:
+    await cache.invalidate_all()
+
+    landing = await client.get("/")
+    assert landing.status_code == 200
+    assert landing.headers["x-content-type-options"] == "nosniff"
+    assert landing.headers["x-frame-options"] == "DENY"
+    assert landing.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "content-security-policy" in landing.headers
+
+    health = await client.get("/api/v1/health")
+    assert health.status_code == 200
+    assert "x-ratelimit-limit" not in health.headers
+
+    first = await client.get("/api/v1/plays?per_page=1")
+    assert first.status_code == 200
+    assert first.headers["x-ratelimit-limit"] == "60"
+    assert int(first.headers["x-ratelimit-remaining"]) == 59
+    assert int(first.headers["x-ratelimit-reset"]) > 0
+
+    spoofed = await client.get(
+        "/api/v1/plays?per_page=1",
+        headers={"X-Forwarded-For": "203.0.113.99"},
+    )
+    assert spoofed.status_code == 200
+    assert int(spoofed.headers["x-ratelimit-remaining"]) == 58
+
+    res_1 = await cache.check_rate_limit("test-burst-ip", limit=2, window_seconds=30)
+    res_2 = await cache.check_rate_limit("test-burst-ip", limit=2, window_seconds=30)
+    res_3 = await cache.check_rate_limit("test-burst-ip", limit=2, window_seconds=30)
+    assert res_1 is not None and res_1[0] is True and res_1[1] == 1
+    assert res_2 is not None and res_2[0] is True and res_2[1] == 0
+    assert res_3 is not None and res_3[0] is False and res_3[1] == 0
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_returns_429_with_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    await cache.invalidate_all()
+    tight_settings = Settings(rate_limit_requests=2, rate_limit_window_seconds=30)
+    monkeypatch.setattr("app.main.get_settings", lambda: tight_settings)
+    limited_app = create_app()
+
+    async with AsyncClient(
+        transport=ASGITransport(app=limited_app), base_url="http://testserver"
+    ) as limited_client:
+        r1 = await limited_client.get("/api/v1/categories")
+        r2 = await limited_client.get("/api/v1/categories")
+        r3 = await limited_client.get("/api/v1/categories")
+
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+    assert r3.status_code == 429
+    assert int(r3.headers["retry-after"]) >= 1
+    assert r3.headers["x-ratelimit-remaining"] == "0"
+    assert r3.headers["x-content-type-options"] == "nosniff"
+    assert r3.json()["status"] == 429

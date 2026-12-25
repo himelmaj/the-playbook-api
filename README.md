@@ -42,7 +42,7 @@ Al iniciar, SQLModel crea las tablas e índices e importa de forma idempotente l
 
 ## Endpoints (`v1`)
 
-Las respuestas de `/api/v1/*` incluyen `X-API-Version: v1`, `X-Process-Time-Ms` y `X-Cache: HIT | MISS` en rutas cacheadas con Redis.
+Las respuestas de `/api/v1/*` incluyen `X-API-Version: v1`, `X-Process-Time-Ms`, cabeceras de seguridad HTTP, `X-RateLimit-*` (60 req/min por IP en Redis) y `X-Cache: HIT | MISS` en rutas cacheadas.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |

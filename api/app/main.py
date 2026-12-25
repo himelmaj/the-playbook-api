@@ -1,5 +1,4 @@
 import logging
-import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,13 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.responses import Response
 
 from app.cache import cache
 from app.config import get_settings
 from app.db import engine
 from app.routes import router as v1_router
+from app.security import SecurityAndRateLimitMiddleware
 from app.seo import seo_router
 
 logger = logging.getLogger(__name__)
@@ -30,7 +28,7 @@ notas al pie. `success_rate` está normalizado a número real (`0–100`) para f
 conservando el texto literal en `success_rate_raw`.
 
 Rutas bajo `/api/v1` (`X-API-Version: v1`) sobre **FastAPI + SQLModel + PostgreSQL + Redis**
-(`X-Cache: HIT | MISS`).
+(`X-Cache: HIT | MISS`, `X-RateLimit-*`).
 """
 
 OPENAPI_TAGS = [
@@ -61,17 +59,6 @@ def _resolve_assets_dir() -> Path | None:
         if candidate.is_dir():
             return candidate
     return None
-
-
-class ApiMetadataMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        started = time.perf_counter()
-        response = await call_next(request)
-        elapsed_ms = (time.perf_counter() - started) * 1000
-        response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
-        if request.url.path.startswith("/api/v1"):
-            response.headers["X-API-Version"] = "v1"
-        return response
 
 
 @asynccontextmanager
@@ -108,7 +95,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "HEAD", "OPTIONS"],
         allow_headers=["*"],
     )
-    application.add_middleware(ApiMetadataMiddleware)
+    application.add_middleware(SecurityAndRateLimitMiddleware, cache=cache, settings=settings)
 
     @application.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
