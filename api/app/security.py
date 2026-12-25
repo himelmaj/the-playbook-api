@@ -71,7 +71,7 @@ def extract_client_ip(
     peer_ip = _normalize_ip(peer_raw)
 
     if trust_proxy_headers and peer_ip is not None and _is_in_networks(peer_ip, trusted_networks):
-        forwarded = headers.get("x-forwarded-for")
+        forwarded = ",".join(headers.getlist("x-forwarded-for"))
         if forwarded:
             last_valid: str | None = None
             for part in reversed(forwarded.split(",")):
@@ -107,7 +107,7 @@ class InMemoryRateLimiter:
             for key in expired:
                 del self._buckets[key]
             if len(self._buckets) >= self._max_entries:
-                self._buckets.clear()
+                del self._buckets[next(iter(self._buckets))]
 
         entry = self._buckets.get(client_key)
         if entry is None or entry[1] <= now:

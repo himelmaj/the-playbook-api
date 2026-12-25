@@ -6,7 +6,7 @@ from app.cache import cache
 from app.config import Settings
 from app.main import create_app
 from app.routes import reset_health_cache
-from app.security import extract_client_ip, parse_trusted_networks
+from app.security import InMemoryRateLimiter, extract_client_ip, parse_trusted_networks
 from app.seed import seed_plays
 
 
@@ -315,6 +315,25 @@ async def test_proxy_header_spoofing_and_input_hardening(
         trusted_networks=trusted,
     )
     assert spoofed_behind_proxy == "203.0.113.50"
+
+    duplicate_xff = extract_client_ip(
+        {"type": "http", "client": ("172.18.0.2", 50000)},
+        Headers(
+            raw=[
+                (b"x-forwarded-for", b"198.51.100.1"),
+                (b"x-forwarded-for", b"203.0.113.50"),
+            ]
+        ),
+        trust_proxy_headers=True,
+        trusted_networks=trusted,
+    )
+    assert duplicate_xff == "203.0.113.50"
+
+    limiter = InMemoryRateLimiter(max_entries=2)
+    assert limiter.check("ip-1", limit=1, window_seconds=60)[0] is True
+    assert limiter.check("ip-2", limit=1, window_seconds=60)[0] is True
+    assert limiter.check("ip-3", limit=1, window_seconds=60)[0] is True
+    assert limiter.check("ip-2", limit=1, window_seconds=60)[0] is False
 
     direct_untrusted_peer = extract_client_ip(
         {"type": "http", "client": ("203.0.113.77", 50000)},
