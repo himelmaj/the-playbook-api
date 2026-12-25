@@ -204,3 +204,4 @@ class ErrorResponse(SQLModel):
     detail: str = Field(description="Human-readable error description.")
     status: int = Field(description="HTTP status code.")
     path: str = Field(description="Request path that triggered the error.")
+    request_id: str | None = Field(default=None, description="Correlation request identifier.")

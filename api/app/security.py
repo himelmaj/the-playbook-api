@@ -1,4 +1,6 @@
+import re
 import time
+import uuid
 
 import orjson
 from fastapi import status
@@ -17,6 +19,14 @@ _LANDING_CSP = (
     "base-uri 'self'; "
     "frame-ancestors 'none'"
 )
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def resolve_request_id(headers: Headers) -> str:
+    incoming = headers.get("x-request-id")
+    if incoming and _REQUEST_ID_PATTERN.match(incoming.strip()):
+        return incoming.strip()
+    return uuid.uuid4().hex
 
 
 def extract_client_ip(scope: Scope, headers: Headers, trust_proxy_headers: bool) -> str:
@@ -61,6 +71,10 @@ class SecurityAndRateLimitMiddleware:
         started = time.perf_counter()
         path: str = scope["path"]
         method: str = scope["method"]
+        req_headers = Headers(scope=scope)
+        request_id = resolve_request_id(req_headers)
+        scope.setdefault("state", {})["request_id"] = request_id
+
         is_v1 = path.startswith("/api/v1")
         is_rate_limited = (
             self._settings.rate_limit_enabled
@@ -71,7 +85,6 @@ class SecurityAndRateLimitMiddleware:
 
         rate_info: tuple[bool, int, int, int] | None = None
         if is_rate_limited:
-            req_headers = Headers(scope=scope)
             client_ip = extract_client_ip(scope, req_headers, self._settings.trust_proxy_headers)
             rate_info = await self._cache.check_rate_limit(
                 client_ip,
@@ -85,6 +98,7 @@ class SecurityAndRateLimitMiddleware:
                         "detail": "Rate limit exceeded. Try again later.",
                         "status": status.HTTP_429_TOO_MANY_REQUESTS,
                         "path": path,
+                        "request_id": request_id,
                     }
                 )
                 resp_headers = MutableHeaders(
@@ -92,6 +106,7 @@ class SecurityAndRateLimitMiddleware:
                         "content-type": "application/json",
                         "content-length": str(len(body)),
                         "retry-after": str(retry_after),
+                        "x-request-id": request_id,
                         "x-ratelimit-limit": str(self._settings.rate_limit_requests),
                         "x-ratelimit-remaining": str(remaining),
                         "x-ratelimit-reset": str(reset_at),
@@ -113,6 +128,7 @@ class SecurityAndRateLimitMiddleware:
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 resp_headers = MutableHeaders(scope=message)
+                resp_headers["X-Request-ID"] = request_id
                 resp_headers["X-Process-Time-Ms"] = f"{(time.perf_counter() - started) * 1000:.2f}"
                 if is_v1:
                     resp_headers["X-API-Version"] = "v1"

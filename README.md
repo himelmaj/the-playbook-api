@@ -103,6 +103,19 @@ Puedes copiar [.env.example](.env.example) a `.env` para personalizar los valore
 | `RATE_LIMIT_REQUESTS` | `60` | Máximo de peticiones por IP en cada ventana (`RATE_LIMIT_WINDOW_SECONDS`). |
 | `TRUST_PROXY_HEADERS` | `false` | Activar (`true`) solo detrás de un proxy inverso de confianza. |
 | `CACHE_TTL_SECONDS` | `300` | TTL de la caché Redis en segundos. |
+| `ALLOWED_HOSTS` | `["*"]` | Lista de hosts permitidos (`TrustedHostMiddleware`). |
+| `UVICORN_WORKERS` | `2` | Número de workers de Uvicorn. |
+
+## Despliegue en producción
+
+Usa [docker-compose.prod.yml](docker-compose.prod.yml) con una imagen de producción sin dependencias de desarrollo (`target: production`), sistema de archivos de solo lectura, rotación de logs, PostgreSQL/Redis aislados internamente y Redis con contraseña:
+
+```bash
+cp .env.prod.example .env
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Detrás de Nginx, Caddy, Traefik o Coolify con HTTPS, configura `PUBLIC_BASE_URL=https://tu-dominio.com` y `ALLOWED_HOSTS=["tu-dominio.com"]` para activar HSTS, URLs canónicas y `sitemap.xml` HTTPS.
 
 ## Tests y calidad
 

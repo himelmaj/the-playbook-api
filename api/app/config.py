@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     public_base_url: str = "http://localhost:8000"
     log_level: str = "INFO"
+    log_format: str = "json"
 
     database_url: str = "postgresql+asyncpg://playbook:playbook@localhost:5432/playbook"
     redis_url: str = "redis://localhost:6379/0"
@@ -28,9 +29,22 @@ class Settings(BaseSettings):
     rate_limit_requests: int = Field(default=60, ge=1)
     rate_limit_window_seconds: int = Field(default=60, ge=1)
     trust_proxy_headers: bool = False
+    seed_on_startup: bool = True
 
     plays_json_path: Path = Path("/app/data/plays.json")
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
+    allowed_hosts: list[str] = Field(default_factory=lambda: ["*"])
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        if isinstance(value, str):
+            trimmed = value.strip()
+            if trimmed.startswith("postgres://"):
+                return "postgresql+asyncpg://" + trimmed[len("postgres://") :]
+            if trimmed.startswith("postgresql://"):
+                return "postgresql+asyncpg://" + trimmed[len("postgresql://") :]
+        return value
 
 
 @lru_cache

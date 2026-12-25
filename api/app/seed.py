@@ -25,8 +25,27 @@ def resolve_plays_path(configured: Path) -> Path:
     return configured
 
 
+async def _init_db_with_retry(attempts: int = 5, base_delay: float = 1.0) -> None:
+    for attempt in range(1, attempts + 1):
+        try:
+            await init_db()
+            return
+        except Exception as exc:
+            if attempt == attempts:
+                raise
+            delay = base_delay * attempt
+            logger.warning(
+                "Database init attempt %d/%d failed (%s); retrying in %.1fs.",
+                attempt,
+                attempts,
+                exc,
+                delay,
+            )
+            await asyncio.sleep(delay)
+
+
 async def seed_plays(path: Path | None = None) -> int:
-    await init_db()
+    await _init_db_with_retry()
     settings = get_settings()
     source = resolve_plays_path(path or settings.plays_json_path)
     records = json.loads(source.read_text(encoding="utf-8"))
@@ -90,6 +109,12 @@ async def seed_plays(path: Path | None = None) -> int:
 
 async def _main() -> None:
     logging.basicConfig(level=logging.INFO)
+    settings = get_settings()
+    if not settings.seed_on_startup:
+        await _init_db_with_retry()
+        await engine.dispose()
+        logger.info("SEED_ON_STARTUP is false; skipped seeding.")
+        return
     count = await seed_plays()
     await engine.dispose()
     logger.info("Seeded %d plays into PostgreSQL.", count)

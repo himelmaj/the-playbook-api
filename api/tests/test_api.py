@@ -260,4 +260,29 @@ async def test_rate_limit_returns_429_with_retry_after(monkeypatch: pytest.Monke
     assert int(r3.headers["retry-after"]) >= 1
     assert r3.headers["x-ratelimit-remaining"] == "0"
     assert r3.headers["x-content-type-options"] == "nosniff"
+    assert r3.headers["x-request-id"]
     assert r3.json()["status"] == 429
+    assert r3.json()["request_id"] == r3.headers["x-request-id"]
+
+
+@pytest.mark.asyncio
+async def test_request_id_and_production_settings(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    custom = await client.get("/api/v1/health", headers={"X-Request-ID": "req-abc-123"})
+    assert custom.status_code == 200
+    assert custom.headers["x-request-id"] == "req-abc-123"
+
+    s1 = Settings(database_url="postgres://user:pass@host:5432/db")
+    s2 = Settings(database_url="postgresql://user:pass@host:5432/db")
+    assert s1.database_url == "postgresql+asyncpg://user:pass@host:5432/db"
+    assert s2.database_url == "postgresql+asyncpg://user:pass@host:5432/db"
+
+    strict_settings = Settings(allowed_hosts=["api.example.com"])
+    monkeypatch.setattr("app.main.get_settings", lambda: strict_settings)
+    strict_app = create_app()
+    async with AsyncClient(
+        transport=ASGITransport(app=strict_app), base_url="http://evil.example.net"
+    ) as evil_client:
+        blocked = await evil_client.get("/api/v1/health")
+    assert blocked.status_code == 400

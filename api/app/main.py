@@ -1,17 +1,20 @@
+import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.cache import cache
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import engine
 from app.routes import router as v1_router
 from app.security import SecurityAndRateLimitMiddleware
@@ -54,6 +57,31 @@ OPENAPI_TAGS = [
 ]
 
 
+class JsonLogFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        payload: dict[str, object] = {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        if record.exc_info:
+            payload["exception"] = self.formatException(record.exc_info)
+        return json.dumps(payload, ensure_ascii=False)
+
+
+def _configure_logging(settings: Settings) -> None:
+    level = getattr(logging, settings.log_level.upper(), logging.INFO)
+    root = logging.getLogger()
+    root.setLevel(level)
+    if settings.log_format.lower() == "json":
+        handler = logging.StreamHandler()
+        handler.setFormatter(JsonLogFormatter())
+        root.handlers = [handler]
+    else:
+        logging.basicConfig(level=level)
+
+
 def _resolve_assets_dir() -> Path | None:
     for candidate in (Path("/app/assets"), Path("assets"), Path("../assets")):
         if candidate.is_dir():
@@ -73,7 +101,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
+    _configure_logging(settings)
 
     application = FastAPI(
         title=settings.app_name,
@@ -87,6 +115,9 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    if settings.allowed_hosts and settings.allowed_hosts != ["*"]:
+        application.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
+
     application.add_middleware(GZipMiddleware, minimum_size=500)
     application.add_middleware(
         CORSMiddleware,
@@ -97,11 +128,19 @@ def create_app() -> FastAPI:
     )
     application.add_middleware(SecurityAndRateLimitMiddleware, cache=cache, settings=settings)
 
+    def _req_id(request: Request) -> str | None:
+        return getattr(request.state, "request_id", None)
+
     @application.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
-            content={"detail": exc.detail, "status": exc.status_code, "path": request.url.path},
+            content={
+                "detail": exc.detail,
+                "status": exc.status_code,
+                "path": request.url.path,
+                "request_id": _req_id(request),
+            },
         )
 
     @application.exception_handler(RequestValidationError)
@@ -114,19 +153,23 @@ def create_app() -> FastAPI:
                 "detail": "Validation failed",
                 "status": status.HTTP_422_UNPROCESSABLE_CONTENT,
                 "path": request.url.path,
+                "request_id": _req_id(request),
                 "errors": exc.errors(),
             },
         )
 
     @application.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled error on %s: %s", request.url.path, exc)
+        logger.exception(
+            "Unhandled error request_id=%s path=%s: %s", _req_id(request), request.url.path, exc
+        )
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={
                 "detail": "Internal server error",
                 "status": status.HTTP_500_INTERNAL_SERVER_ERROR,
                 "path": request.url.path,
+                "request_id": _req_id(request),
             },
         )
 
