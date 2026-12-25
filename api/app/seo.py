@@ -274,7 +274,7 @@ async def landing_page(
               <span class="method">GET</span>
               <a href="/api/v1/categories">/api/v1/categories</a>
             </td>
-            <td class="muted">Secciones del libro con conteo y media</td>
+            <td class="muted">Categorías con conteo y media</td>
           </tr>
           <tr>
             <td class="mono">

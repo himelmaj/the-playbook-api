@@ -19,7 +19,7 @@ class SortOrder(StrEnum):
 
 class PlayStep(SQLModel):
     number: int = Field(ge=1, description="Sequential step number starting at 1.")
-    text: str = Field(description="Step instructions from the book.")
+    text: str = Field(description="Step instructions.")
 
 
 class PlayCalloutTable(SQLModel):
@@ -67,17 +67,12 @@ class PlayBase(SQLModel):
         default=None,
         index=True,
         max_length=120,
-        description="Book section/category name.",
+        description="Play category name.",
     )
     category_subtitle: str | None = Field(
         default=None,
         max_length=120,
-        description="Book section subtitle.",
-    )
-    pages: list[int] = Field(
-        default_factory=list,
-        sa_type=JSONB,
-        description="Book page numbers where this play appears.",
+        description="Play category subtitle.",
     )
     success_rate: float | None = Field(
         default=None,
@@ -85,23 +80,23 @@ class PlayBase(SQLModel):
         ge=0.0,
         le=100.0,
         description=(
-            "Normalized numeric success rate percentage (0-100), or null for non-numeric jokes."
+            "Normalized numeric success rate percentage (0-100), or null for non-numeric rates."
         ),
     )
     success_rate_raw: str = Field(
         max_length=160,
-        description="Exact success rate string printed in the book.",
+        description="Original success rate label.",
     )
-    attracts: str = Field(sa_type=Text, description="Target audience listed in the play header.")
+    attracts: str = Field(sa_type=Text, description="Target audience.")
     requirements: str = Field(
         sa_type=Text,
-        description="Props or prerequisites listed in the play header.",
+        description="Props or prerequisites.",
     )
-    prep_time: str = Field(max_length=255, description="Preparation time listed in the play.")
+    prep_time: str = Field(max_length=255, description="Preparation time.")
     bummers: list[str] = Field(
         default_factory=list,
         sa_type=JSONB,
-        description="Drawbacks listed in the play header.",
+        description="Potential drawbacks.",
     )
     steps: list[PlayStep] = Field(
         default_factory=list,

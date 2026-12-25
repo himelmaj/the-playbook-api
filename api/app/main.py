@@ -43,7 +43,7 @@ OPENAPI_TAGS = [
     },
     {
         "name": "Categories",
-        "description": "Secciones del libro con conteo de jugadas y media de `success_rate`.",
+        "description": "Categorías con conteo de jugadas y media de `success_rate`.",
     },
     {
         "name": "Analytics",

@@ -128,6 +128,7 @@ async def test_get_play_by_id_and_slug(client: AsyncClient) -> None:
     by_slug = await client.get("/api/v1/plays/the-naked-man")
     assert by_slug.status_code == 200
     play = by_slug.json()
+    assert "pages" not in play
     assert play["title"] == "The Naked Man"
     assert play["success_rate"] == 66.67
     assert play["success_rate_raw"] == "66.66-repeating %"

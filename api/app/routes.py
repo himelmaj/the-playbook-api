@@ -202,7 +202,7 @@ async def list_plays(
     ),
     only_numeric_rate: bool = Query(
         default=False,
-        description="Exclude plays whose book success rate is a non-numeric joke.",
+        description="Exclude plays with a non-numeric success_rate.",
     ),
     has_callouts: bool | None = Query(
         default=None,
@@ -336,8 +336,8 @@ async def get_play(
     tags=["Categories"],
     summary="List play categories",
     description=(
-        "Return all book sections/categories with their subtitle, play count, and average "
-        "numeric success_rate."
+        "Return all play categories with their subtitle, play count, and average numeric "
+        "success_rate."
     ),
 )
 async def list_categories(

@@ -5,9 +5,6 @@
     "title": "The SNASA",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      3
-    ],
     "success_rate": 13,
     "success_rate_raw": "13%",
     "attracts": "chicks with moon rocks for brains",
@@ -40,10 +37,6 @@
     "title": "The One Week to Live",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      4,
-      5
-    ],
     "success_rate": 50,
     "success_rate_raw": "50%",
     "attracts": "natural nurses",
@@ -86,9 +79,6 @@
     "title": "The Blind Date",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      6
-    ],
     "success_rate": 22,
     "success_rate_raw": "22%",
     "attracts": "desperate chicks, pity queens",
@@ -125,9 +115,6 @@
     "title": "The Don't Drink That!",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      7
-    ],
     "success_rate": 45,
     "success_rate_raw": "45%",
     "attracts": "chicks who don't like being drugged",
@@ -160,10 +147,6 @@
     "title": "The Rumspringa",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      8,
-      9
-    ],
     "success_rate": 80,
     "success_rate_raw": "80%",
     "attracts": "\"experienced\" ladies, secular chicks",
@@ -250,9 +233,6 @@
     "title": "The Terminator",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      10
-    ],
     "success_rate": 60,
     "success_rate_raw": "60%",
     "attracts": "girls who like bad boys",
@@ -291,9 +271,6 @@
     "title": "The Hot Dude",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      11
-    ],
     "success_rate": 100,
     "success_rate_raw": "100%",
     "attracts": "all women",
@@ -322,9 +299,6 @@
     "title": "The Escaped Convict",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      12
-    ],
     "success_rate": 90,
     "success_rate_raw": "90%",
     "attracts": "ladies with conjugal visit fantasies",
@@ -357,9 +331,6 @@
     "title": "The European",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      13
-    ],
     "success_rate": null,
     "success_rate_raw": "99° Celsius",
     "attracts": "chicks who think they're way smart",
@@ -402,10 +373,6 @@
     "title": "The Olympian",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      14,
-      15
-    ],
     "success_rate": 50,
     "success_rate_raw": "50%",
     "attracts": "patriotic chicks",
@@ -496,9 +463,6 @@
     "title": "The Author",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      16
-    ],
     "success_rate": 18,
     "success_rate_raw": "18%",
     "attracts": "bookish chicks",
@@ -541,9 +505,6 @@
     "title": "The Robot",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      17
-    ],
     "success_rate": 50,
     "success_rate_raw": "50%",
     "attracts": "sci-fi chicks, other robots",
@@ -584,10 +545,6 @@
     "title": "The I'm Joining the Marines",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      18,
-      19
-    ],
     "success_rate": 50,
     "success_rate_raw": "50%",
     "attracts": "patriotic chicks",
@@ -622,9 +579,6 @@
     "title": "The Little Orphan Barney",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      20
-    ],
     "success_rate": 10,
     "success_rate_raw": "10%",
     "attracts": "biological tickers, foster mothers",
@@ -657,9 +611,6 @@
     "title": "The Fireman",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      21
-    ],
     "success_rate": 25,
     "success_rate_raw": "25%",
     "attracts": "all chicks",
@@ -694,10 +645,6 @@
     "title": "The Grandpa Wonka",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      22,
-      23
-    ],
     "success_rate": null,
     "success_rate_raw": "similar odds as finding a golden ticket",
     "attracts": "chicks with a sweet tooth",
@@ -736,10 +683,6 @@
     "title": "The Naked Man",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      24,
-      25
-    ],
     "success_rate": 66.67,
     "success_rate_raw": "66.66-repeating %",
     "attracts": "all types",
@@ -772,9 +715,6 @@
     "title": "The Shotgun",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      26
-    ],
     "success_rate": 0.25,
     "success_rate_raw": ".25%",
     "attracts": "beats me...",
@@ -807,9 +747,6 @@
     "title": "The He's Not Coming",
     "category": "Plays for the Beginner",
     "category_subtitle": "Don Knotts",
-    "pages": [
-      27
-    ],
     "success_rate": 0.5,
     "success_rate_raw": ".5%",
     "attracts": "romantics, very recently scorned lovers",
@@ -853,9 +790,6 @@
     "title": "The My Penis Grants Wishes",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      31
-    ],
     "success_rate": 10,
     "success_rate_raw": "10%",
     "attracts": "romantics, dummies, and oddly, English teachers",
@@ -888,10 +822,6 @@
     "title": "The Jorge Posada",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      32,
-      33
-    ],
     "success_rate": 44,
     "success_rate_raw": "44%",
     "attracts": "fame hawks, sports groupies",
@@ -930,10 +860,6 @@
     "title": "The Anniversary of My Wife's Death",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      34,
-      35
-    ],
     "success_rate": 69,
     "success_rate_raw": "69%",
     "attracts": "perennial bridesmaids",
@@ -987,10 +913,6 @@
     "title": "The Mannequin",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      36,
-      37
-    ],
     "success_rate": 77,
     "success_rate_raw": "77%",
     "attracts": "shoppers",
@@ -1041,10 +963,6 @@
     "title": "The Love at First Sight",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      38,
-      39
-    ],
     "success_rate": 10,
     "success_rate_raw": "10%",
     "attracts": "innocent types",
@@ -1095,10 +1013,6 @@
     "title": "The Biker",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      40,
-      41
-    ],
     "success_rate": 17,
     "success_rate_raw": "17%",
     "attracts": "road chicks, \"bad boy\" hunters",
@@ -1195,9 +1109,6 @@
     "title": "The Leo",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      42
-    ],
     "success_rate": 1,
     "success_rate_raw": "1%; 2% when his movie is in theaters",
     "attracts": "groupies",
@@ -1238,9 +1149,6 @@
     "title": "The Abracadabra",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      43
-    ],
     "success_rate": null,
     "success_rate_raw": "eh",
     "attracts": "easily amused chicks",
@@ -1277,9 +1185,6 @@
     "title": "The Brian's Friend",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      44
-    ],
     "success_rate": 90,
     "success_rate_raw": "90%",
     "attracts": "all women",
@@ -1317,9 +1222,6 @@
     "title": "The Bionic Man",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      45
-    ],
     "success_rate": 65,
     "success_rate_raw": "65%",
     "attracts": "sensual types",
@@ -1352,10 +1254,6 @@
     "title": "The Stanley Cup",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      46,
-      47
-    ],
     "success_rate": 90,
     "success_rate_raw": "90%",
     "attracts": "sporty chicks but not sports fan chicks",
@@ -1402,10 +1300,6 @@
     "title": "The Befuddled Puppy Owner",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      48,
-      49
-    ],
     "success_rate": 80,
     "success_rate_raw": "80%",
     "attracts": "animal lovers",
@@ -1450,10 +1344,6 @@
     "title": "The Portrait",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      50,
-      51
-    ],
     "success_rate": 35,
     "success_rate_raw": "35%",
     "attracts": "art-loving chicks, tourists",
@@ -1503,10 +1393,6 @@
     "title": "The Ted Mosby",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      52,
-      53
-    ],
     "success_rate": 5,
     "success_rate_raw": "5%... hey, kinda like Ted!",
     "attracts": "perennial bridesmaids, divorcées, girls who like a mess",
@@ -1552,9 +1438,6 @@
     "title": "The Jim Nacho",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      54
-    ],
     "success_rate": 30,
     "success_rate_raw": "30%",
     "attracts": "fortune seekers",
@@ -1591,9 +1474,6 @@
     "title": "The Confused Inheritor",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      55
-    ],
     "success_rate": 33,
     "success_rate_raw": "33%",
     "attracts": "money hunters",
@@ -1634,10 +1514,6 @@
     "title": "The Other Jonas",
     "category": "Plays for the Amateur",
     "category_subtitle": "Don King",
-    "pages": [
-      56,
-      57
-    ],
     "success_rate": 70,
     "success_rate_raw": "70%",
     "attracts": "spotlight leeches",
