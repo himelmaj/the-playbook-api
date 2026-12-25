@@ -1,0 +1,11 @@
+Third-Party Content Notice
+
+The MIT License in `LICENSE` applies solely to the original source code,
+infrastructure definitions, tests, and documentation in this repository.
+
+It does not grant rights to third-party copyrighted literary text, trademarks,
+or visual media referenced in `data/plays.json` or `assets/` (*The Playbook* /
+*How I Met Your Mother*, copyright of their respective owners).
+
+Operators and contributors must review and comply with applicable copyright law
+before publishing or redistributing third-party content publicly.

@@ -131,7 +131,7 @@ docker compose exec api ruff format --check app tests
 
 ## Licencia y seguridad
 
-- El código fuente se publica bajo licencia MIT en [LICENSE](LICENSE) (ver aviso sobre derechos de autor de terceros antes de publicar el contenido del libro en abierto).
+- El código fuente se publica bajo licencia MIT en [LICENSE](LICENSE); el contenido de terceros se detalla en [NOTICE](NOTICE).
 - Las dependencias Python están fijadas con hashes SHA-256 en [api/requirements.txt](api/requirements.txt) y [api/requirements-dev.txt](api/requirements-dev.txt).
 - Al publicar un tag semántico (`v1.0.0`), [.github/workflows/release.yml](.github/workflows/release.yml) construye y publica la imagen multi-arquitectura en `ghcr.io/himelmaj/playbook-api`.
 - El modelo de amenazas del proyecto vive en [THREAT-MODEL.md](THREAT-MODEL.md).
