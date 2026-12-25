@@ -23,36 +23,35 @@ from app.seo import seo_router
 logger = logging.getLogger(__name__)
 
 API_DESCRIPTION = """
-API REST con las jugadas de *The Playbook* (el libro de **Barney Stinson** en
-*How I Met Your Mother*).
+Structured REST API for *The Playbook* (**Barney Stinson** / *How I Met Your Mother*).
 
-Cada jugada incluye categoría, ficha técnica, pasos numerados, recuadros (`NOTE` / `CAUTION`) y
-notas al pie. `success_rate` está normalizado a número real (`0–100`) para filtrar y ordenar,
-conservando el texto literal en `success_rate_raw`.
+Each play includes category metadata, requirements, preparation time, drawbacks, numbered steps,
+callouts (`NOTE` / `CAUTION`), and footnotes. `success_rate` is normalized to a real number
+(`0–100`) for filtering and sorting while preserving the original text in `success_rate_raw`.
 
-Rutas bajo `/api/v1` (`X-API-Version: v1`) sobre **FastAPI + SQLModel + PostgreSQL + Redis**
-(`X-Cache: HIT | MISS`, `X-RateLimit-*`).
+Versioned under `/api/v1` (`X-API-Version: v1`) and powered by **FastAPI + SQLModel + PostgreSQL
++ Redis** (`X-Cache: HIT | MISS`, `X-RateLimit-*`).
 """
 
 OPENAPI_TAGS = [
     {
         "name": "Plays",
         "description": (
-            "Consulta, busca, ordena y filtra jugadas por categoría, recuadros o tasa de éxito "
-            "numérica (`success_rate`), o pide una jugada aleatoria."
+            "Query, search, sort, and filter plays by category, callouts, or numeric "
+            "`success_rate`, or fetch a random play."
         ),
     },
     {
         "name": "Categories",
-        "description": "Categorías con conteo de jugadas y media de `success_rate`.",
+        "description": "Play categories with play counts and average `success_rate`.",
     },
     {
         "name": "Analytics",
-        "description": "Estadísticas globales y rankings de mayor y menor tasa de éxito.",
+        "description": "Catalog-wide statistics and highest/lowest `success_rate` rankings.",
     },
     {
         "name": "System",
-        "description": "Estado del servicio, conectividad con PostgreSQL/Redis y versión activa.",
+        "description": "Service health, PostgreSQL/Redis connectivity, and active API version.",
     },
 ]
 
@@ -105,7 +104,7 @@ def create_app() -> FastAPI:
 
     application = FastAPI(
         title=settings.app_name,
-        summary="API REST estructurada de The Playbook (Barney Stinson / How I Met Your Mother).",
+        summary="Structured REST API for The Playbook (Barney Stinson / How I Met Your Mother).",
         version=settings.api_version,
         description=API_DESCRIPTION.strip(),
         openapi_tags=OPENAPI_TAGS,

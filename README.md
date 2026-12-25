@@ -1,7 +1,7 @@
 # Playbook API — The Playbook REST API (Barney Stinson / HIMYM)
 
 <p align="center">
-  <img src="assets/the-playbook.jpg" alt="Barney Stinson sosteniendo The Playbook de How I Met Your Mother" width="420" />
+  <img src="assets/the-playbook.jpg" alt="Barney Stinson holding The Playbook from How I Met Your Mother" width="420" />
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/version-1.0.0-0ea5e9?style=flat-square" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/Python-3.13-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.13" />
   <img src="https://img.shields.io/badge/FastAPI-OpenAPI%203.1-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/SQLModel-Async-7c3aed?style=flat-square" alt="SQLModel" />
+  <img src="https://img.shields.io/badge/SQLModel-Async-7c3aed?style=flat-square&logo=postgresql&logoColor=white" alt="SQLModel" />
   <img src="https://img.shields.io/badge/PostgreSQL-17-336791?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 17" />
   <img src="https://img.shields.io/badge/Redis-7-dc382d?style=flat-square&logo=redis&logoColor=white" alt="Redis 7" />
   <img src="https://img.shields.io/badge/Docker-Compose-2496ed?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose" />
@@ -20,16 +20,16 @@
   </a>
 </p>
 
-API REST pública y versionada (`v1`) con las jugadas de ***The Playbook***, el libro humorístico de **Barney Stinson** en *How I Met Your Mother* (*HIMYM*).
+A fast, versioned (`v1`) public REST API serving the plays from ***The Playbook*** — Barney Stinson's book from *How I Met Your Mother* (*HIMYM*).
 
-Cada jugada está estructurada en JSON con categoría, ficha técnica, pasos numerados, recuadros (`NOTE` / `CAUTION`), tablas, secciones *Why Does This Work?* y notas al pie. El campo `success_rate` está normalizado como número real (`0.0`–`100.0`) para filtrar y ordenar, manteniendo el texto original en `success_rate_raw`.
+Each play is structured in JSON with category metadata, requirements, preparation time, drawbacks, numbered steps, callout boxes (`NOTE` / `CAUTION`), tables, *Why Does This Work?* sections, and footnotes. The `success_rate` field is normalized to a real number (`0.0`–`100.0`) for filtering and sorting while preserving the original wording in `success_rate_raw`.
 
 > [!NOTE]
-> Proyecto personal y de aprendizaje. Antes de publicar el texto completo en abierto, revisa los derechos de autor de la obra original.
+> Personal learning project. Before publishing the full book text publicly, review third-party copyright terms in [NOTICE](NOTICE).
 
-## Cómo usarlo
+## Quick Start
 
-Requisitos: **Docker** y **Docker Compose**.
+Requirements: **Docker** and **Docker Compose**.
 
 ```bash
 git clone https://github.com/himelmaj/playbook-api.git
@@ -37,20 +37,20 @@ cd playbook-api
 docker compose up -d --build
 ```
 
-Al arrancar, la API crea las tablas e índices con SQLModel e importa automáticamente las **36 jugadas** de [data/plays.json](data/plays.json).
+On startup, the API creates the schema and indexes with SQLModel and automatically seeds all **36 plays** from [data/plays.json](data/plays.json).
 
-- **Landing:** `http://localhost:8000/`
+- **Landing page:** `http://localhost:8000/`
 - **Swagger UI:** `http://localhost:8000/docs`
 - **ReDoc:** `http://localhost:8000/redoc`
 - **OpenAPI 3.1:** `http://localhost:8000/openapi.json`
 
-Para detener los contenedores:
+Stop the containers:
 
 ```bash
 docker compose down
 ```
 
-## Ejemplos de uso
+## Usage Examples
 
 ```bash
 curl "http://localhost:8000/api/v1/plays/random"
@@ -60,7 +60,7 @@ curl "http://localhost:8000/api/v1/plays/the-naked-man"
 curl "http://localhost:8000/api/v1/stats"
 ```
 
-Ejemplo de respuesta de `GET /api/v1/plays/the-naked-man`:
+Example response for `GET /api/v1/plays/the-naked-man`:
 
 ```json
 {
@@ -84,54 +84,54 @@ Ejemplo de respuesta de `GET /api/v1/plays/the-naked-man`:
 
 ## Endpoints (`v1`)
 
-Las respuestas de `/api/v1/*` incluyen `X-API-Version: v1`, `X-Process-Time-Ms`, cabeceras de seguridad HTTP, `X-RateLimit-*` (60 req/min por IP en Redis), `ETag` (`304 Not Modified`) y `X-Cache: HIT | MISS`.
+All `/api/v1/*` responses include `X-API-Version: v1`, `X-Process-Time-Ms`, HTTP security headers, `X-RateLimit-*` (60 req/min per IP backed by Redis with an in-memory fallback), `ETag` (`304 Not Modified`), and `X-Cache: HIT | MISS`.
 
-| Método | Ruta | Descripción |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/v1/plays` | Listado paginado con `q`, `category`, `min_success_rate`, `max_success_rate`, `only_numeric_rate`, `has_callouts`, `sort_by` y `sort_order`. |
-| `GET` | `/api/v1/plays/random` | Jugada aleatoria filtrable por `category`, `success_rate` y `exclude` (`no-store`, `noindex`). |
-| `GET` | `/api/v1/plays/{identifier}` | Detalle completo por `id` o `slug`. |
-| `GET` | `/api/v1/categories` | Categorías con conteo y media de `success_rate`. |
-| `GET` | `/api/v1/stats` | Estadísticas globales y top 5 mayor y menor `success_rate`. |
-| `GET` | `/api/v1/health` | Estado de la API, PostgreSQL y Redis. |
+| `GET` | `/api/v1/plays` | Paginated list with search (`q`), `category`, `min_success_rate`, `max_success_rate`, `only_numeric_rate`, `has_callouts`, `sort_by`, and `sort_order`. |
+| `GET` | `/api/v1/plays/random` | Random play filterable by `category`, `success_rate`, and `exclude` (`no-store`, `noindex`). |
+| `GET` | `/api/v1/plays/{identifier}` | Full play details by numeric `id` or `slug`. |
+| `GET` | `/api/v1/categories` | Categories with play count and average `success_rate`. |
+| `GET` | `/api/v1/stats` | Global statistics and top/bottom 5 plays by `success_rate`. |
+| `GET` | `/api/v1/health` | API, PostgreSQL, and Redis connectivity status. |
 
-## Configuración
+## Configuration
 
-Puedes copiar [.env.example](.env.example) a `.env` para personalizar los valores principales:
+Copy [.env.example](.env.example) to `.env` to customize local settings:
 
-| Variable | Por defecto | Uso |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `API_PORT` | `8000` | Puerto público del contenedor de la API. |
-| `PUBLIC_BASE_URL` | `http://localhost:8000` | URL base HTTPS para canonicals, `robots.txt`, `sitemap.xml` y HSTS. |
-| `RATE_LIMIT_REQUESTS` | `60` | Máximo de peticiones por IP en cada ventana (`RATE_LIMIT_WINDOW_SECONDS`). |
-| `TRUST_PROXY_HEADERS` | `false` | Activar (`true`) solo detrás de un proxy inverso de confianza. |
-| `TRUSTED_PROXIES` | `["127.0.0.1/32","::1/128"]` | CIDRs/IPs de tu proxy inverso desde los que se aceptan `X-Forwarded-For` / `X-Real-IP`. |
-| `CACHE_TTL_SECONDS` | `300` | TTL de la caché Redis en segundos. |
-| `ALLOWED_HOSTS` | `["*"]` | Lista de hosts permitidos (`TrustedHostMiddleware`). |
-| `UVICORN_WORKERS` | `2` | Número de workers de Uvicorn. |
+| `API_PORT` | `8000` | Public port mapped to the API container. |
+| `PUBLIC_BASE_URL` | `http://localhost:8000` | Public HTTPS base URL for canonicals, `robots.txt`, `sitemap.xml`, and HSTS. |
+| `RATE_LIMIT_REQUESTS` | `60` | Maximum requests per IP in each window (`RATE_LIMIT_WINDOW_SECONDS`). |
+| `TRUST_PROXY_HEADERS` | `false` | Set to `true` only behind a trusted reverse proxy. |
+| `TRUSTED_PROXIES` | `["127.0.0.1/32","::1/128"]` | Reverse-proxy IPs/CIDRs allowed to supply `X-Forwarded-For` / `X-Real-IP`. |
+| `CACHE_TTL_SECONDS` | `300` | Redis cache TTL in seconds. |
+| `ALLOWED_HOSTS` | `["*"]` | Allowed `Host` headers (`TrustedHostMiddleware`). |
+| `UVICORN_WORKERS` | `2` | Number of Uvicorn worker processes. |
 
-## Despliegue en producción
+## Production Deployment
 
-Usa [docker-compose.prod.yml](docker-compose.prod.yml) con una imagen de producción sin dependencias de desarrollo (`target: production`), sistema de archivos de solo lectura, rotación de logs, PostgreSQL/Redis aislados internamente y Redis con contraseña:
+Use [docker-compose.prod.yml](docker-compose.prod.yml) for a hardened production stack (`target: production` without dev dependencies, read-only root filesystem, `cap_drop: ALL`, log rotation, internal-only PostgreSQL/Redis, and password-protected Redis):
 
 ```bash
 cp .env.prod.example .env
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Detrás de Nginx, Caddy, Traefik o Coolify con HTTPS, configura `PUBLIC_BASE_URL=https://tu-dominio.com` y `ALLOWED_HOSTS=["tu-dominio.com"]` para activar HSTS, URLs canónicas y `sitemap.xml` HTTPS.
+Behind Nginx, Caddy, Traefik, or Coolify with HTTPS, configure `PUBLIC_BASE_URL=https://your-domain.com`, `ALLOWED_HOSTS=["your-domain.com"]`, and `TRUSTED_PROXIES` with your proxy IP/CIDR to enable HSTS, HTTPS canonicals, and safe proxy rate limiting.
 
-## Tests y calidad
+## Testing & Quality
 
 ```bash
-docker compose exec api pytest -v
+docker compose exec api python -m pytest -v
 docker compose exec api ruff check app tests
 docker compose exec api ruff format --check app tests
 ```
 
-## Licencia y seguridad
+## License & Security
 
-- El código fuente se publica bajo licencia MIT en [LICENSE](LICENSE); el contenido de terceros se detalla en [NOTICE](NOTICE).
-- Las dependencias Python están fijadas con hashes SHA-256 en [api/requirements.txt](api/requirements.txt) y [api/requirements-dev.txt](api/requirements-dev.txt).
-- Al publicar un tag semántico (`v1.0.0`), [.github/workflows/release.yml](.github/workflows/release.yml) construye y publica la imagen multi-arquitectura en `ghcr.io/himelmaj/playbook-api`.
-- El modelo de amenazas del proyecto vive en [THREAT-MODEL.md](THREAT-MODEL.md).
+- Original source code is licensed under the MIT License in [LICENSE](LICENSE); third-party content is documented in [NOTICE](NOTICE).
+- Python dependencies are pinned with SHA-256 hashes in [api/requirements.txt](api/requirements.txt) and [api/requirements-dev.txt](api/requirements-dev.txt).
+- Pushing a semantic version tag (`v1.0.0`) runs [.github/workflows/release.yml](.github/workflows/release.yml) to build and publish a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/himelmaj/playbook-api`.
+- The project threat model is documented in [THREAT-MODEL.md](THREAT-MODEL.md).

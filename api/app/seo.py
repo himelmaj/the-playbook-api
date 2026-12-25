@@ -43,10 +43,10 @@ async def landing_page(
         return Response(content=cached_html, media_type="text/html; charset=utf-8", headers=headers)
 
     image_url = f"{base}/static/the-playbook.jpg"
-    title = "Playbook API — API REST de The Playbook (Barney Stinson / HIMYM)"
+    title = "Playbook API — The Playbook REST API (Barney Stinson / HIMYM)"
     description = (
-        "API REST pública en FastAPI con las jugadas de The Playbook de Barney Stinson "
-        "(How I Met Your Mother): filtros por tasa de éxito, búsqueda, estadísticas y OpenAPI 3.1."
+        "Public FastAPI REST API for Barney Stinson's The Playbook (How I Met Your Mother): "
+        "numeric success_rate filtering, search, analytics, and OpenAPI 3.1 docs."
     )
 
     plays = (
@@ -81,7 +81,7 @@ async def landing_page(
     ).replace("<", "\\u003c")
 
     html = f"""<!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -253,18 +253,18 @@ async def landing_page(
           <span class="eyebrow">v{escape(settings.api_version)} · REST / JSON</span>
           <h1>The Playbook API</h1>
           <p class="lead">
-            Las jugadas de Barney Stinson (<em>How I Met Your Mother</em>) en JSON estructurado.
-            Filtra por tasa de éxito numérica, busca o pide una jugada aleatoria.
+            Barney Stinson's plays (<em>How I Met Your Mother</em>) as structured JSON.
+            Filter by numeric success rate, search, or fetch a random play.
           </p>
           <div class="actions">
-            <a class="btn" href="/docs">Explorar API</a>
-            <a class="btn btn-outline" href="/api/v1/plays/random">Jugada aleatoria</a>
+            <a class="btn" href="/docs">Explore API</a>
+            <a class="btn btn-outline" href="/api/v1/plays/random">Random play</a>
           </div>
         </div>
         <img
           class="cover"
           src="/static/the-playbook.jpg"
-          alt="Barney Stinson sosteniendo The Playbook"
+          alt="Barney Stinson holding The Playbook"
           width="180"
           height="180"
           loading="eager"
@@ -278,40 +278,40 @@ async def landing_page(
               <span class="method">GET</span>
               <a href="/api/v1/plays">/api/v1/plays</a>
             </td>
-            <td class="muted">Listado paginado, búsqueda y filtro por <code>success_rate</code></td>
+            <td class="muted">Paginated list, search, and <code>success_rate</code> filters</td>
           </tr>
           <tr>
             <td class="mono">
               <span class="method">GET</span>
               <a href="/api/v1/plays/random">/api/v1/plays/random</a>
             </td>
-            <td class="muted">Jugada aleatoria filtrable por categoría o tasa de éxito</td>
+            <td class="muted">Random play filterable by category or success rate</td>
           </tr>
           <tr>
             <td class="mono">
               <span class="method">GET</span>
               <a href="/api/v1/categories">/api/v1/categories</a>
             </td>
-            <td class="muted">Categorías con conteo y media</td>
+            <td class="muted">Categories with play count and average success rate</td>
           </tr>
           <tr>
             <td class="mono">
               <span class="method">GET</span>
               <a href="/api/v1/stats">/api/v1/stats</a>
             </td>
-            <td class="muted">Estadísticas globales y rankings</td>
+            <td class="muted">Global statistics and rankings</td>
           </tr>
           <tr>
             <td class="mono">
               <span class="method">GET</span>
               <a href="/api/v1/health">/api/v1/health</a>
             </td>
-            <td class="muted">Estado de PostgreSQL y Redis</td>
+            <td class="muted">PostgreSQL and Redis health status</td>
           </tr>
         </table>
       </section>
       <section>
-        <h2>Jugadas</h2>
+        <h2>Plays</h2>
         <table>{play_rows}</table>
       </section>
     </main>
