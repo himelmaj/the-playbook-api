@@ -13,7 +13,7 @@ from app.config import Settings
 
 _LANDING_CSP = (
     "default-src 'self'; "
-    "style-src 'unsafe-inline'; "
+    "style-src 'self'; "
     "img-src 'self'; "
     "script-src 'none'; "
     "object-src 'none'; "

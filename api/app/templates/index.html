@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title}</title>
+  <meta name="description" content="${description}" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="${canonical_url}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="${site_name}" />
+  <meta property="og:title" content="${title}" />
+  <meta property="og:description" content="${description}" />
+  <meta property="og:url" content="${canonical_url}" />
+  <meta property="og:image" content="${image_url}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${title}" />
+  <meta name="twitter:description" content="${description}" />
+  <meta name="twitter:image" content="${image_url}" />
+  <script type="application/ld+json">${structured_data}</script>
+  <link rel="stylesheet" href="/static/landing.css" />
+</head>
+<body>
+  <div class="shell">
+    <nav>
+      <span class="brand">Playbook API</span>
+      <div class="nav-links">
+        <a href="/docs">Swagger</a>
+        <a href="/redoc">ReDoc</a>
+        <a href="/openapi.json">OpenAPI</a>
+      </div>
+    </nav>
+    <main>
+      <header>
+        <div>
+          <span class="eyebrow">v${api_version} · REST / JSON</span>
+          <h1>The Playbook API</h1>
+          <p class="lead">
+            Barney Stinson's plays (<em>How I Met Your Mother</em>) as structured JSON.
+            Filter by numeric success rate, search, or fetch a random play.
+          </p>
+          <div class="actions">
+            <a class="btn" href="/docs">Explore API</a>
+            <a class="btn btn-outline" href="/api/v1/plays/random">Random play</a>
+          </div>
+        </div>
+        <img
+          class="cover"
+          src="/static/the-playbook.jpg"
+          alt="Barney Stinson holding The Playbook"
+          width="180"
+          height="180"
+          loading="eager"
+        />
+      </header>
+      <section>
+        <h2>Endpoints v1</h2>
+        <table>
+          <tr>
+            <td class="mono">
+              <span class="method">GET</span>
+              <a href="/api/v1/plays">/api/v1/plays</a>
+            </td>
+            <td class="muted">Paginated list, search, and <code>success_rate</code> filters</td>
+          </tr>
+          <tr>
+            <td class="mono">
+              <span class="method">GET</span>
+              <a href="/api/v1/plays/random">/api/v1/plays/random</a>
+            </td>
+            <td class="muted">Random play filterable by category or success rate</td>
+          </tr>
+          <tr>
+            <td class="mono">
+              <span class="method">GET</span>
+              <a href="/api/v1/categories">/api/v1/categories</a>
+            </td>
+            <td class="muted">Categories with play count and average success rate</td>
+          </tr>
+          <tr>
+            <td class="mono">
+              <span class="method">GET</span>
+              <a href="/api/v1/stats">/api/v1/stats</a>
+            </td>
+            <td class="muted">Global statistics and rankings</td>
+          </tr>
+          <tr>
+            <td class="mono">
+              <span class="method">GET</span>
+              <a href="/api/v1/health">/api/v1/health</a>
+            </td>
+            <td class="muted">PostgreSQL and Redis health status</td>
+          </tr>
+        </table>
+      </section>
+      <section>
+        <h2>Plays</h2>
+        <table>${play_rows}</table>
+      </section>
+    </main>
+    <footer>
+      <span>FastAPI · SQLModel · PostgreSQL · Redis</span>
+      <span><a href="/robots.txt">robots.txt</a> · <a href="/sitemap.xml">sitemap.xml</a></span>
+    </footer>
+  </div>
+</body>
+</html>

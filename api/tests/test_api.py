@@ -16,8 +16,13 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     assert root.status_code == 200
     assert 'rel="canonical"' in root.text
     assert 'property="og:image"' in root.text
+    assert 'href="/static/landing.css"' in root.text
     assert "application/ld+json" in root.text
     assert '"@type": "WebAPI"' in root.text
+
+    stylesheet = await client.get("/static/landing.css")
+    assert stylesheet.status_code == 200
+    assert stylesheet.headers["content-type"].startswith("text/css")
 
     robots = await client.get("/robots.txt")
     assert robots.status_code == 200
@@ -216,7 +221,8 @@ async def test_security_headers_and_rate_limit(client: AsyncClient) -> None:
     assert landing.headers["x-content-type-options"] == "nosniff"
     assert landing.headers["x-frame-options"] == "DENY"
     assert landing.headers["referrer-policy"] == "strict-origin-when-cross-origin"
-    assert "content-security-policy" in landing.headers
+    assert "style-src 'self'" in landing.headers["content-security-policy"]
+    assert "unsafe-inline" not in landing.headers["content-security-policy"]
 
     health = await client.get("/api/v1/health")
     assert health.status_code == 200
