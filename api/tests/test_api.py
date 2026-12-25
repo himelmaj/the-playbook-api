@@ -84,6 +84,14 @@ async def test_list_plays_pagination_search_and_redis_cache(client: AsyncClient)
     assert second.status_code == 200
     assert second.headers["x-cache"] == "HIT"
     assert second.json() == body
+    assert "etag" in second.headers
+
+    not_modified = await client.get(
+        "/api/v1/plays?page=1&per_page=10",
+        headers={"If-None-Match": second.headers["etag"]},
+    )
+    assert not_modified.status_code == 304
+    assert not_modified.content == b""
 
     search = await client.get("/api/v1/plays?q=snasa")
     assert search.status_code == 200
@@ -158,6 +166,13 @@ async def test_random_play_supports_filters_and_no_store(client: AsyncClient) ->
 
     not_found = await client.get("/api/v1/plays/random?category=Unknown%20Section")
     assert not_found.status_code == 404
+
+    only_hundred = await client.get("/api/v1/plays/random?min_success_rate=100")
+    assert only_hundred.status_code == 200
+    assert only_hundred.json()["slug"] == "the-hot-dude"
+
+    excluded = await client.get("/api/v1/plays/random?min_success_rate=100&exclude=the-hot-dude")
+    assert excluded.status_code == 404
 
 
 @pytest.mark.asyncio

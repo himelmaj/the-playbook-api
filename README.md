@@ -42,12 +42,12 @@ Al iniciar, SQLModel crea las tablas e índices e importa de forma idempotente l
 
 ## Endpoints (`v1`)
 
-Las respuestas de `/api/v1/*` incluyen `X-API-Version: v1`, `X-Process-Time-Ms`, cabeceras de seguridad HTTP, `X-RateLimit-*` (60 req/min por IP en Redis) y `X-Cache: HIT | MISS` en rutas cacheadas.
+Las respuestas de `/api/v1/*` incluyen `X-API-Version: v1`, `X-Process-Time-Ms`, cabeceras de seguridad HTTP, `X-RateLimit-*` (60 req/min por IP en Redis), `ETag` (`304 Not Modified`) y `X-Cache: HIT | MISS`.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | `GET` | `/api/v1/plays` | Listado paginado con búsqueda (`q`), `category`, rango numérico (`min_success_rate`, `max_success_rate`), `only_numeric_rate`, `has_callouts` y ordenación (`sort_by`, `sort_order`). |
-| `GET` | `/api/v1/plays/random` | Jugada aleatoria filtrable por `category` y `success_rate` (`no-store`, `noindex`). |
+| `GET` | `/api/v1/plays/random` | Jugada aleatoria filtrable por `category`, `success_rate` y `exclude` (`no-store`, `noindex`). |
 | `GET` | `/api/v1/plays/{identifier}` | Detalle completo por `id` o `slug` (ej. `/api/v1/plays/the-naked-man`). |
 | `GET` | `/api/v1/categories` | Categorías con conteo y media de `success_rate`. |
 | `GET` | `/api/v1/stats` | Estadísticas globales y top 5 mayor y menor `success_rate`. |

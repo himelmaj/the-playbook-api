@@ -1,12 +1,14 @@
 import math
+import random
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+import orjson
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from sqlalchemy import asc, desc, func, or_, text
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.cache import CacheClient, get_cache
+from app.cache import CacheClient, get_cache, make_etag
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import (
@@ -34,6 +36,37 @@ def _validate_rate_bounds(min_rate: float | None, max_rate: float | None) -> Non
         )
 
 
+def _etag_matches(request: Request, etag: str) -> bool:
+    inm = request.headers.get("if-none-match")
+    if not inm:
+        return False
+    return any(tag.strip() in {etag, "*"} for tag in inm.split(","))
+
+
+def _cached_json_response(
+    request: Request,
+    payload: bytes,
+    *,
+    cache_status: str,
+    max_age: int,
+) -> Response:
+    etag = make_etag(payload)
+    headers = {
+        "X-Cache": cache_status,
+        "Cache-Control": f"public, max-age={max_age}",
+        "ETag": etag,
+    }
+    if _etag_matches(request, etag):
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return Response(content=payload, media_type="application/json", headers=headers)
+
+
+def _parse_exclude_slugs(exclude: str | None) -> set[str]:
+    if not exclude:
+        return set()
+    return {item.strip().lower() for item in exclude.split(",") if item.strip()}
+
+
 def _apply_filters(
     stmt: Any,
     *,
@@ -43,6 +76,7 @@ def _apply_filters(
     max_success_rate: float | None = None,
     only_numeric_rate: bool = False,
     has_callouts: bool | None = None,
+    exclude_slugs: set[str] | None = None,
 ) -> Any:
     if q:
         pattern = f"%{q.strip()}%"
@@ -73,6 +107,9 @@ def _apply_filters(
     elif has_callouts is False:
         stmt = stmt.where(func.jsonb_array_length(Play.callouts) == 0)
 
+    if exclude_slugs:
+        stmt = stmt.where(Play.slug.not_in(exclude_slugs))
+
     return stmt
 
 
@@ -102,14 +139,28 @@ async def _fetch_categories(session: AsyncSession) -> list[CategorySummary]:
     ]
 
 
+async def _get_cached_catalog(
+    session: AsyncSession, cache: CacheClient
+) -> tuple[list[dict[str, Any]], str]:
+    cache_key = cache.make_key("plays:catalog")
+    cached = await cache.get_json(cache_key)
+    if isinstance(cached, list):
+        return cached, "HIT"
+
+    rows = (await session.exec(select(Play).order_by(Play.id.asc()))).all()
+    catalog = [PlayPublic.model_validate(row).model_dump(mode="json") for row in rows]
+    await cache.set_json(cache_key, catalog)
+    return catalog, "MISS"
+
+
 @router.get(
     "/plays/random",
     response_model=PlayPublic,
     tags=["Plays"],
     summary="Get a random play",
     description=(
-        "Return a random play from The Playbook, optionally filtered by category and numeric "
-        "success_rate range."
+        "Return a random play from The Playbook, optionally filtered by category, numeric "
+        "success_rate range, and excluded slugs."
     ),
     responses={
         404: {"model": ErrorResponse, "description": "No play matches the provided filters."},
@@ -117,7 +168,6 @@ async def _fetch_categories(session: AsyncSession) -> list[CategorySummary]:
     },
 )
 async def get_random_play(
-    response: Response,
     category: str | None = Query(
         default=None,
         description="Filter by exact category name (case-insensitive).",
@@ -138,25 +188,57 @@ async def get_random_play(
         default=False,
         description="Restrict selection to plays with a numeric success_rate.",
     ),
+    exclude: str | None = Query(
+        default=None,
+        max_length=500,
+        description="Comma-separated slugs to exclude from random selection.",
+    ),
     session: AsyncSession = Depends(get_session),
-) -> PlayPublic:
+    cache: CacheClient = Depends(get_cache),
+) -> Response:
     _validate_rate_bounds(min_success_rate, max_success_rate)
-    stmt = _apply_filters(
-        select(Play),
-        category=category,
-        min_success_rate=min_success_rate,
-        max_success_rate=max_success_rate,
-        only_numeric_rate=only_numeric_rate,
-    )
-    play = (await session.exec(stmt.order_by(func.random()).limit(1))).first()
-    if play is None:
+    excluded = _parse_exclude_slugs(exclude)
+    category_lower = category.strip().lower() if category else None
+
+    catalog, cache_status = await _get_cached_catalog(session, cache)
+    candidates = [
+        item
+        for item in catalog
+        if (category_lower is None or (item.get("category") or "").lower() == category_lower)
+        and (not only_numeric_rate or item.get("success_rate") is not None)
+        and (
+            min_success_rate is None
+            or (
+                item.get("success_rate") is not None
+                and float(item["success_rate"]) >= min_success_rate
+            )
+        )
+        and (
+            max_success_rate is None
+            or (
+                item.get("success_rate") is not None
+                and float(item["success_rate"]) <= max_success_rate
+            )
+        )
+        and item["slug"].lower() not in excluded
+    ]
+
+    if not candidates:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No play matches the requested filters.",
         )
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["X-Robots-Tag"] = "noindex, nofollow"
-    return PlayPublic.model_validate(play)
+
+    chosen = random.choice(candidates)
+    return Response(
+        content=orjson.dumps(chosen),
+        media_type="application/json",
+        headers={
+            "Cache-Control": "no-store",
+            "X-Robots-Tag": "noindex, nofollow",
+            "X-Cache": cache_status,
+        },
+    )
 
 
 @router.get(
@@ -166,14 +248,15 @@ async def get_random_play(
     summary="List and filter plays",
     description=(
         "Return a paginated list of plays with text search, category filter, numeric success_rate "
-        "range filter, sorting, and Redis caching."
+        "range filter, sorting, ETag support, and Redis caching."
     ),
     responses={
+        304: {"description": "Not Modified (ETag matched)."},
         422: {"model": ErrorResponse, "description": "Invalid query filter parameters."},
     },
 )
 async def list_plays(
-    response: Response,
+    request: Request,
     page: int = Query(default=1, ge=1, description="1-based page number."),
     per_page: int = Query(default=15, ge=1, le=100, description="Items per page (1-100)."),
     q: str | None = Query(
@@ -212,7 +295,7 @@ async def list_plays(
     sort_order: SortOrder = Query(default=SortOrder.ASC, description="Sort direction."),
     session: AsyncSession = Depends(get_session),
     cache: CacheClient = Depends(get_cache),
-) -> PaginatedPlays:
+) -> Response:
     _validate_rate_bounds(min_success_rate, max_success_rate)
     cache_key = cache.make_key(
         "plays:list",
@@ -227,11 +310,9 @@ async def list_plays(
         sort_by.value,
         sort_order.value,
     )
-    cached = await cache.get_json(cache_key)
-    if cached is not None:
-        response.headers["X-Cache"] = "HIT"
-        response.headers["Cache-Control"] = "public, max-age=60"
-        return PaginatedPlays.model_validate(cached)
+    cached_bytes = await cache.get_bytes(cache_key)
+    if cached_bytes is not None:
+        return _cached_json_response(request, cached_bytes, cache_status="HIT", max_age=60)
 
     filter_kwargs = {
         "q": q,
@@ -241,10 +322,6 @@ async def list_plays(
         "only_numeric_rate": only_numeric_rate,
         "has_callouts": has_callouts,
     }
-    total = int(
-        (await session.exec(_apply_filters(select(func.count(Play.id)), **filter_kwargs))).one()
-        or 0
-    )
 
     column_map = {
         SortField.ID: Play.id,
@@ -253,7 +330,7 @@ async def list_plays(
     }
     primary = column_map[sort_by]
     ordered = desc(primary) if sort_order == SortOrder.DESC else asc(primary)
-    data_stmt = _apply_filters(select(Play), **filter_kwargs)
+    data_stmt = _apply_filters(select(Play, func.count(Play.id).over()), **filter_kwargs)
     if sort_by == SortField.SUCCESS_RATE:
         data_stmt = data_stmt.order_by(ordered.nulls_last(), Play.id.asc())
     elif sort_by == SortField.ID:
@@ -261,9 +338,19 @@ async def list_plays(
     else:
         data_stmt = data_stmt.order_by(ordered, Play.id.asc())
 
-    rows = (await session.exec(data_stmt.offset((page - 1) * per_page).limit(per_page))).all()
-    total_pages = math.ceil(total / per_page) if total > 0 else 0
+    results = (await session.exec(data_stmt.offset((page - 1) * per_page).limit(per_page))).all()
+    if results:
+        rows = [row[0] for row in results]
+        total = int(results[0][1])
+    elif page > 1:
+        rows = []
+        count_stmt = _apply_filters(select(func.count(Play.id)), **filter_kwargs)
+        total = int((await session.exec(count_stmt)).one() or 0)
+    else:
+        rows = []
+        total = 0
 
+    total_pages = math.ceil(total / per_page) if total > 0 else 0
     payload = PaginatedPlays(
         data=[PlayPublic.model_validate(row) for row in rows],
         meta=PaginationMeta(
@@ -275,10 +362,9 @@ async def list_plays(
             has_prev=page > 1 and total_pages > 0,
         ),
     )
-    await cache.set_json(cache_key, payload.model_dump(mode="json"))
-    response.headers["X-Cache"] = "MISS"
-    response.headers["Cache-Control"] = "public, max-age=60"
-    return payload
+    raw = orjson.dumps(payload.model_dump(mode="json"))
+    await cache.set_bytes(cache_key, raw)
+    return _cached_json_response(request, raw, cache_status="MISS", max_age=60)
 
 
 @router.get(
@@ -290,11 +376,12 @@ async def list_plays(
         "Retrieve a single play by its numeric ID (e.g. 1) or unique slug (e.g. the-snasa)."
     ),
     responses={
+        304: {"description": "Not Modified (ETag matched)."},
         404: {"model": ErrorResponse, "description": "Play not found."},
     },
 )
 async def get_play(
-    response: Response,
+    request: Request,
     identifier: str = Path(
         min_length=1,
         max_length=160,
@@ -302,14 +389,12 @@ async def get_play(
     ),
     session: AsyncSession = Depends(get_session),
     cache: CacheClient = Depends(get_cache),
-) -> PlayPublic:
+) -> Response:
     cleaned = identifier.strip()
     cache_key = cache.make_key("plays:detail", cleaned.lower())
-    cached = await cache.get_json(cache_key)
-    if cached is not None:
-        response.headers["X-Cache"] = "HIT"
-        response.headers["Cache-Control"] = "public, max-age=300"
-        return PlayPublic.model_validate(cached)
+    cached_bytes = await cache.get_bytes(cache_key)
+    if cached_bytes is not None:
+        return _cached_json_response(request, cached_bytes, cache_status="HIT", max_age=300)
 
     stmt = (
         select(Play).where(Play.id == int(cleaned))
@@ -323,11 +408,9 @@ async def get_play(
             detail=f"Play '{identifier}' not found.",
         )
 
-    payload = PlayPublic.model_validate(play)
-    await cache.set_json(cache_key, payload.model_dump(mode="json"))
-    response.headers["X-Cache"] = "MISS"
-    response.headers["Cache-Control"] = "public, max-age=300"
-    return payload
+    raw = orjson.dumps(PlayPublic.model_validate(play).model_dump(mode="json"))
+    await cache.set_bytes(cache_key, raw)
+    return _cached_json_response(request, raw, cache_status="MISS", max_age=300)
 
 
 @router.get(
@@ -339,24 +422,22 @@ async def get_play(
         "Return all play categories with their subtitle, play count, and average numeric "
         "success_rate."
     ),
+    responses={304: {"description": "Not Modified (ETag matched)."}},
 )
 async def list_categories(
-    response: Response,
+    request: Request,
     session: AsyncSession = Depends(get_session),
     cache: CacheClient = Depends(get_cache),
-) -> list[CategorySummary]:
+) -> Response:
     cache_key = cache.make_key("categories:list")
-    cached = await cache.get_json(cache_key)
-    if cached is not None:
-        response.headers["X-Cache"] = "HIT"
-        response.headers["Cache-Control"] = "public, max-age=300"
-        return [CategorySummary.model_validate(item) for item in cached]
+    cached_bytes = await cache.get_bytes(cache_key)
+    if cached_bytes is not None:
+        return _cached_json_response(request, cached_bytes, cache_status="HIT", max_age=300)
 
     categories = await _fetch_categories(session)
-    await cache.set_json(cache_key, [item.model_dump(mode="json") for item in categories])
-    response.headers["X-Cache"] = "MISS"
-    response.headers["Cache-Control"] = "public, max-age=300"
-    return categories
+    raw = orjson.dumps([item.model_dump(mode="json") for item in categories])
+    await cache.set_bytes(cache_key, raw)
+    return _cached_json_response(request, raw, cache_status="MISS", max_age=300)
 
 
 @router.get(
@@ -368,18 +449,17 @@ async def list_categories(
         "Return aggregate metrics across the catalog including average/min/max success_rate, "
         "top and lowest rated plays, and category breakdowns."
     ),
+    responses={304: {"description": "Not Modified (ETag matched)."}},
 )
 async def get_stats(
-    response: Response,
+    request: Request,
     session: AsyncSession = Depends(get_session),
     cache: CacheClient = Depends(get_cache),
-) -> PlaybookStats:
+) -> Response:
     cache_key = cache.make_key("stats:summary")
-    cached = await cache.get_json(cache_key)
-    if cached is not None:
-        response.headers["X-Cache"] = "HIT"
-        response.headers["Cache-Control"] = "public, max-age=300"
-        return PlaybookStats.model_validate(cached)
+    cached_bytes = await cache.get_bytes(cache_key)
+    if cached_bytes is not None:
+        return _cached_json_response(request, cached_bytes, cache_status="HIT", max_age=300)
 
     agg = (
         await session.exec(
@@ -441,10 +521,9 @@ async def get_stats(
         lowest_plays=[to_rank(play) for play in lowest_rows],
         categories=categories,
     )
-    await cache.set_json(cache_key, payload.model_dump(mode="json"))
-    response.headers["X-Cache"] = "MISS"
-    response.headers["Cache-Control"] = "public, max-age=300"
-    return payload
+    raw = orjson.dumps(payload.model_dump(mode="json"))
+    await cache.set_bytes(cache_key, raw)
+    return _cached_json_response(request, raw, cache_status="MISS", max_age=300)
 
 
 @router.get(

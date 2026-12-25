@@ -25,6 +25,11 @@ return {current, ttl}
 """
 
 
+def make_etag(payload: bytes) -> str:
+    digest = hashlib.sha256(payload).hexdigest()[:16]
+    return f'W/"{digest}"'
+
+
 class CacheClient:
     def __init__(self, url: str, prefix: str, default_ttl: int) -> None:
         self._url = url
@@ -44,6 +49,7 @@ class CacheClient:
                 decode_responses=False,
                 socket_connect_timeout=2,
                 socket_timeout=2,
+                max_connections=32,
             )
 
     async def close(self) -> None:
@@ -56,24 +62,31 @@ class CacheClient:
         digest = hashlib.sha256(raw).hexdigest()[:24]
         return f"{self._prefix}:{namespace}:{digest}"
 
-    async def get_json(self, key: str) -> Any | None:
+    async def get_bytes(self, key: str) -> bytes | None:
         if self._client is None or self._default_ttl == 0:
             return None
         try:
             payload = await self._client.get(key)
-            return None if payload is None else orjson.loads(payload)
+            return payload if isinstance(payload, bytes) else None
         except RedisError as exc:
             logger.warning("Redis GET failed for key=%s: %s", key, exc)
             return None
 
-    async def set_json(self, key: str, value: Any, ttl: int | None = None) -> None:
+    async def set_bytes(self, key: str, payload: bytes, ttl: int | None = None) -> None:
         effective_ttl = self._default_ttl if ttl is None else ttl
         if self._client is None or effective_ttl <= 0:
             return
         try:
-            await self._client.set(key, orjson.dumps(value), ex=effective_ttl)
+            await self._client.set(key, payload, ex=effective_ttl)
         except RedisError as exc:
             logger.warning("Redis SET failed for key=%s: %s", key, exc)
+
+    async def get_json(self, key: str) -> Any | None:
+        payload = await self.get_bytes(key)
+        return None if payload is None else orjson.loads(payload)
+
+    async def set_json(self, key: str, value: Any, ttl: int | None = None) -> None:
+        await self.set_bytes(key, orjson.dumps(value), ttl=ttl)
 
     async def check_rate_limit(
         self, client_key: str, limit: int, window_seconds: int

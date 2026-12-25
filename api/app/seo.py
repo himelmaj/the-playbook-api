@@ -1,12 +1,12 @@
 import json
 from html import escape
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.cache import CacheClient, get_cache
+from app.cache import CacheClient, get_cache, make_etag
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import Play
@@ -20,10 +20,21 @@ def _base_url(settings: Settings) -> str:
 
 @seo_router.get("/", response_class=HTMLResponse)
 async def landing_page(
+    request: Request,
     session: AsyncSession = Depends(get_session),
+    cache: CacheClient = Depends(get_cache),
     settings: Settings = Depends(get_settings),
-) -> HTMLResponse:
+) -> Response:
     base = _base_url(settings)
+    cache_key = cache.make_key("seo:landing", base, settings.api_version)
+    cached_html = await cache.get_bytes(cache_key)
+    if cached_html is not None:
+        etag = make_etag(cached_html)
+        headers = {"Cache-Control": "public, max-age=300", "X-Cache": "HIT", "ETag": etag}
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers=headers)
+        return Response(content=cached_html, media_type="text/html; charset=utf-8", headers=headers)
+
     image_url = f"{base}/static/the-playbook.jpg"
     title = "Playbook API — API REST de The Playbook (Barney Stinson / HIMYM)"
     description = (
@@ -305,7 +316,13 @@ async def landing_page(
 </body>
 </html>"""
 
-    return HTMLResponse(content=html, headers={"Cache-Control": "public, max-age=300"})
+    raw_html = html.encode("utf-8")
+    await cache.set_bytes(cache_key, raw_html, ttl=300)
+    etag = make_etag(raw_html)
+    headers = {"Cache-Control": "public, max-age=300", "X-Cache": "MISS", "ETag": etag}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=raw_html, media_type="text/html; charset=utf-8", headers=headers)
 
 
 @seo_router.get("/robots.txt", response_class=PlainTextResponse)
@@ -331,8 +348,8 @@ async def sitemap_xml(
 ) -> Response:
     base = _base_url(settings)
     cache_key = cache.make_key("seo:sitemap", base)
-    cached = await cache.get_json(cache_key)
-    if isinstance(cached, str):
+    cached = await cache.get_bytes(cache_key)
+    if cached is not None:
         return Response(
             content=cached,
             media_type="application/xml",
@@ -373,9 +390,10 @@ async def sitemap_xml(
         + "\n".join(entries)
         + "\n</urlset>\n"
     )
-    await cache.set_json(cache_key, xml, ttl=3600)
+    raw_xml = xml.encode("utf-8")
+    await cache.set_bytes(cache_key, raw_xml, ttl=3600)
     return Response(
-        content=xml,
+        content=raw_xml,
         media_type="application/xml",
         headers={"Cache-Control": "public, max-age=3600", "X-Cache": "MISS"},
     )

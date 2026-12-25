@@ -1,10 +1,9 @@
 import time
 
+import orjson
 from fastapi import status
-from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.requests import Request
-from starlette.responses import Response
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.cache import CacheClient
 from app.config import Settings
@@ -20,53 +19,60 @@ _LANDING_CSP = (
 )
 
 
-def extract_client_ip(request: Request, trust_proxy_headers: bool) -> str:
+def extract_client_ip(scope: Scope, headers: Headers, trust_proxy_headers: bool) -> str:
     if trust_proxy_headers:
-        forwarded = request.headers.get("x-forwarded-for")
+        forwarded = headers.get("x-forwarded-for")
         if forwarded:
             first = forwarded.split(",")[0].strip()
             if first:
                 return first
-        real_ip = request.headers.get("x-real-ip")
+        real_ip = headers.get("x-real-ip")
         if real_ip and real_ip.strip():
             return real_ip.strip()
-    if request.client and request.client.host:
-        return request.client.host
+    client = scope.get("client")
+    if client and client[0]:
+        return str(client[0])
     return "unknown"
 
 
-def apply_security_headers(response: Response, path: str, enable_hsts: bool) -> None:
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
+def apply_security_headers(headers: MutableHeaders, path: str, enable_hsts: bool) -> None:
+    headers["X-Content-Type-Options"] = "nosniff"
+    headers["X-Frame-Options"] = "DENY"
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
     if path == "/":
-        response.headers["Content-Security-Policy"] = _LANDING_CSP
+        headers["Content-Security-Policy"] = _LANDING_CSP
     if enable_hsts:
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
 
-class SecurityAndRateLimitMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, cache: CacheClient, settings: Settings) -> None:
-        super().__init__(app)
+class SecurityAndRateLimitMiddleware:
+    def __init__(self, app: ASGIApp, cache: CacheClient, settings: Settings) -> None:
+        self._app = app
         self._cache = cache
         self._settings = settings
         self._enable_hsts = settings.public_base_url.lower().startswith("https://")
 
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+
         started = time.perf_counter()
-        path = request.url.path
+        path: str = scope["path"]
+        method: str = scope["method"]
         is_v1 = path.startswith("/api/v1")
         is_rate_limited = (
             self._settings.rate_limit_enabled
             and is_v1
             and path != "/api/v1/health"
-            and request.method not in {"OPTIONS", "HEAD"}
+            and method not in {"OPTIONS", "HEAD"}
         )
 
         rate_info: tuple[bool, int, int, int] | None = None
         if is_rate_limited:
-            client_ip = extract_client_ip(request, self._settings.trust_proxy_headers)
+            req_headers = Headers(scope=scope)
+            client_ip = extract_client_ip(scope, req_headers, self._settings.trust_proxy_headers)
             rate_info = await self._cache.check_rate_limit(
                 client_ip,
                 self._settings.rate_limit_requests,
@@ -74,34 +80,48 @@ class SecurityAndRateLimitMiddleware(BaseHTTPMiddleware):
             )
             if rate_info is not None and not rate_info[0]:
                 _, remaining, reset_at, retry_after = rate_info
-                response: Response = JSONResponse(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    content={
+                body = orjson.dumps(
+                    {
                         "detail": "Rate limit exceeded. Try again later.",
                         "status": status.HTTP_429_TOO_MANY_REQUESTS,
                         "path": path,
-                    },
+                    }
                 )
-                response.headers["Retry-After"] = str(retry_after)
-                response.headers["X-RateLimit-Limit"] = str(self._settings.rate_limit_requests)
-                response.headers["X-RateLimit-Remaining"] = str(remaining)
-                response.headers["X-RateLimit-Reset"] = str(reset_at)
-                response.headers["X-API-Version"] = "v1"
-                response.headers["X-Process-Time-Ms"] = (
-                    f"{(time.perf_counter() - started) * 1000:.2f}"
+                resp_headers = MutableHeaders(
+                    headers={
+                        "content-type": "application/json",
+                        "content-length": str(len(body)),
+                        "retry-after": str(retry_after),
+                        "x-ratelimit-limit": str(self._settings.rate_limit_requests),
+                        "x-ratelimit-remaining": str(remaining),
+                        "x-ratelimit-reset": str(reset_at),
+                        "x-api-version": "v1",
+                        "x-process-time-ms": f"{(time.perf_counter() - started) * 1000:.2f}",
+                    }
                 )
-                apply_security_headers(response, path, self._enable_hsts)
-                return response
+                apply_security_headers(resp_headers, path, self._enable_hsts)
+                await send(
+                    {
+                        "type": "http.response.start",
+                        "status": status.HTTP_429_TOO_MANY_REQUESTS,
+                        "headers": resp_headers.raw,
+                    }
+                )
+                await send({"type": "http.response.body", "body": body})
+                return
 
-        response = await call_next(request)
-        elapsed_ms = (time.perf_counter() - started) * 1000
-        response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
-        if is_v1:
-            response.headers["X-API-Version"] = "v1"
-        if rate_info is not None:
-            _, remaining, reset_at, _ = rate_info
-            response.headers["X-RateLimit-Limit"] = str(self._settings.rate_limit_requests)
-            response.headers["X-RateLimit-Remaining"] = str(remaining)
-            response.headers["X-RateLimit-Reset"] = str(reset_at)
-        apply_security_headers(response, path, self._enable_hsts)
-        return response
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                resp_headers = MutableHeaders(scope=message)
+                resp_headers["X-Process-Time-Ms"] = f"{(time.perf_counter() - started) * 1000:.2f}"
+                if is_v1:
+                    resp_headers["X-API-Version"] = "v1"
+                if rate_info is not None:
+                    _, remaining, reset_at, _ = rate_info
+                    resp_headers["X-RateLimit-Limit"] = str(self._settings.rate_limit_requests)
+                    resp_headers["X-RateLimit-Remaining"] = str(remaining)
+                    resp_headers["X-RateLimit-Reset"] = str(reset_at)
+                apply_security_headers(resp_headers, path, self._enable_hsts)
+            await send(message)
+
+        await self._app(scope, receive, send_with_headers)
