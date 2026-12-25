@@ -22,23 +22,62 @@ API REST pública y versionada (`v1`) con las jugadas de ***The Playbook***, el 
 Cada jugada está estructurada en JSON con categoría, ficha técnica, pasos numerados, recuadros (`NOTE` / `CAUTION`), tablas, secciones *Why Does This Work?* y notas al pie. El campo `success_rate` está normalizado como número real (`0.0`–`100.0`) para filtrar y ordenar, manteniendo el texto original en `success_rate_raw`.
 
 > [!NOTE]
-> Proyecto personal y de aprendizaje. Antes de publicar el texto completo del libro en abierto, revisa los derechos de autor de la obra original.
+> Proyecto personal y de aprendizaje. Antes de publicar el texto completo en abierto, revisa los derechos de autor de la obra original.
 
-## Arranque rápido
+## Cómo usarlo
 
-Levanta PostgreSQL 17, Redis 7 y la API (`playbook-api:1.0.0`):
+Requisitos: **Docker** y **Docker Compose**.
 
 ```bash
+git clone https://github.com/himelmaj/playbook-api.git
+cd playbook-api
 docker compose up -d --build
 ```
 
-Al iniciar, SQLModel crea las tablas e índices e importa de forma idempotente las **36 jugadas** de [data/plays.json](data/plays.json).
+Al arrancar, la API crea las tablas e índices con SQLModel e importa automáticamente las **36 jugadas** de [data/plays.json](data/plays.json).
 
-- **Landing SEO:** `http://localhost:8000/`
+- **Landing:** `http://localhost:8000/`
 - **Swagger UI:** `http://localhost:8000/docs`
 - **ReDoc:** `http://localhost:8000/redoc`
 - **OpenAPI 3.1:** `http://localhost:8000/openapi.json`
-- **SEO técnico:** `/robots.txt` y `/sitemap.xml` (configura `PUBLIC_BASE_URL` en producción para URLs canónicas HTTPS)
+
+Para detener los contenedores:
+
+```bash
+docker compose down
+```
+
+## Ejemplos de uso
+
+```bash
+curl "http://localhost:8000/api/v1/plays/random"
+curl "http://localhost:8000/api/v1/plays/random?min_success_rate=60&exclude=the-snasa"
+curl "http://localhost:8000/api/v1/plays?min_success_rate=50&sort_by=success_rate&sort_order=desc"
+curl "http://localhost:8000/api/v1/plays/the-naked-man"
+curl "http://localhost:8000/api/v1/stats"
+```
+
+Ejemplo de respuesta de `GET /api/v1/plays/the-naked-man`:
+
+```json
+{
+  "id": 17,
+  "slug": "the-naked-man",
+  "title": "The Naked Man",
+  "category": "Plays for the Beginner",
+  "category_subtitle": "Don Knotts",
+  "success_rate": 66.67,
+  "success_rate_raw": "66.66-repeating %",
+  "attracts": "all types",
+  "requirements": "balls—metaphorically and anatomically speaking",
+  "prep_time": "a couple hours",
+  "bummers": ["33.33-repeating % of attempts will be awkward-awkward-repeating"],
+  "steps": [{ "number": 1, "text": "..." }],
+  "callouts": [],
+  "extra_sections": [],
+  "footnotes": []
+}
+```
 
 ## Endpoints (`v1`)
 
@@ -46,12 +85,24 @@ Las respuestas de `/api/v1/*` incluyen `X-API-Version: v1`, `X-Process-Time-Ms`,
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `GET` | `/api/v1/plays` | Listado paginado con búsqueda (`q`), `category`, rango numérico (`min_success_rate`, `max_success_rate`), `only_numeric_rate`, `has_callouts` y ordenación (`sort_by`, `sort_order`). |
+| `GET` | `/api/v1/plays` | Listado paginado con `q`, `category`, `min_success_rate`, `max_success_rate`, `only_numeric_rate`, `has_callouts`, `sort_by` y `sort_order`. |
 | `GET` | `/api/v1/plays/random` | Jugada aleatoria filtrable por `category`, `success_rate` y `exclude` (`no-store`, `noindex`). |
-| `GET` | `/api/v1/plays/{identifier}` | Detalle completo por `id` o `slug` (ej. `/api/v1/plays/the-naked-man`). |
+| `GET` | `/api/v1/plays/{identifier}` | Detalle completo por `id` o `slug`. |
 | `GET` | `/api/v1/categories` | Categorías con conteo y media de `success_rate`. |
 | `GET` | `/api/v1/stats` | Estadísticas globales y top 5 mayor y menor `success_rate`. |
 | `GET` | `/api/v1/health` | Estado de la API, PostgreSQL y Redis. |
+
+## Configuración
+
+Puedes copiar [.env.example](.env.example) a `.env` para personalizar los valores principales:
+
+| Variable | Por defecto | Uso |
+| --- | --- | --- |
+| `API_PORT` | `8000` | Puerto público del contenedor de la API. |
+| `PUBLIC_BASE_URL` | `http://localhost:8000` | URL base HTTPS para canonicals, `robots.txt`, `sitemap.xml` y HSTS. |
+| `RATE_LIMIT_REQUESTS` | `60` | Máximo de peticiones por IP en cada ventana (`RATE_LIMIT_WINDOW_SECONDS`). |
+| `TRUST_PROXY_HEADERS` | `false` | Activar (`true`) solo detrás de un proxy inverso de confianza. |
+| `CACHE_TTL_SECONDS` | `300` | TTL de la caché Redis en segundos. |
 
 ## Tests y calidad
 
