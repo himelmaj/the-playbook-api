@@ -130,7 +130,7 @@ def apply_security_headers(headers: MutableHeaders, path: str, enable_hsts: bool
     headers["X-Frame-Options"] = "DENY"
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
-    if path == "/":
+    if path == "/" or path.startswith("/plays/"):
         headers["Content-Security-Policy"] = _LANDING_CSP
     if enable_hsts:
         headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
@@ -227,6 +227,16 @@ class SecurityAndRateLimitMiddleware:
                 resp_headers["X-Process-Time-Ms"] = f"{(time.perf_counter() - started) * 1000:.2f}"
                 if is_api:
                     resp_headers["X-API-Version"] = "v1"
+                    if "x-robots-tag" not in resp_headers:
+                        resp_headers["X-Robots-Tag"] = "noindex, nofollow"
+                elif path == "/redoc":
+                    resp_headers["X-Robots-Tag"] = "noindex, follow"
+                elif (
+                    path.startswith("/static/")
+                    and message.get("status") == 200
+                    and "cache-control" not in resp_headers
+                ):
+                    resp_headers["Cache-Control"] = "public, max-age=86400"
                 if rate_info is not None:
                     _, remaining, reset_at, _ = rate_info
                     resp_headers["X-RateLimit-Limit"] = str(self._settings.rate_limit_requests)

@@ -7,13 +7,14 @@
   <meta name="description" content="${description}" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="${canonical_url}" />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="${site_name}" />
   <meta property="og:title" content="${title}" />
   <meta property="og:description" content="${description}" />
   <meta property="og:url" content="${canonical_url}" />
   <meta property="og:image" content="${image_url}" />
-  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="${title}" />
   <meta name="twitter:description" content="${description}" />
   <meta name="twitter:image" content="${image_url}" />
@@ -23,25 +24,26 @@
 <body>
   <div class="shell">
     <nav>
-      <span class="brand">Playbook API</span>
+      <a class="brand" href="/">Playbook API</a>
       <div class="nav-links">
         <a href="/docs">Swagger</a>
         <a href="/redoc">ReDoc</a>
         <a href="/openapi.json">OpenAPI</a>
+        <a href="https://github.com/himelmaj/playbook-api" rel="noopener noreferrer">GitHub</a>
       </div>
     </nav>
     <main>
       <header>
         <div>
-          <span class="eyebrow">v${api_version} · REST / JSON</span>
-          <h1>The Playbook API</h1>
+          <span class="eyebrow">v${api_version} · REST / JSON · No API key</span>
+          <h1>The Playbook REST API</h1>
           <p class="lead">
-            Barney Stinson's plays (<em>How I Met Your Mother</em>) as structured JSON.
-            Filter by numeric success rate, search, or fetch a random play.
+            Free public REST API for Barney Stinson's plays (<em>How I Met Your Mother</em>).
+            Filter 36 plays by numeric success rate, search by text, or fetch a random play as JSON.
           </p>
           <div class="actions">
-            <a class="btn" href="/docs">Explore API</a>
-            <a class="btn btn-outline" href="/api/v1/plays/random">Random play</a>
+            <a class="btn" href="/docs">Explore OpenAPI Docs</a>
+            <a class="btn btn-outline" href="/api/v1/plays/random">Random Play JSON</a>
           </div>
         </div>
         <img
@@ -51,8 +53,21 @@
           width="180"
           height="180"
           loading="eager"
+          decoding="async"
+          fetchpriority="high"
         />
       </header>
+      <section>
+        <h2>Quick Example</h2>
+        <pre class="code"><code>curl "${base_url}/api/v1/plays/the-naked-man"</code></pre>
+        <pre class="code"><code>{
+  "slug": "the-naked-man",
+  "title": "The Naked Man",
+  "category": "Plays for the Beginner",
+  "success_rate": 66.67,
+  "success_rate_raw": "66.66-repeating %"
+}</code></pre>
+      </section>
       <section>
         <h2>Endpoints v1</h2>
         <table>
@@ -68,7 +83,7 @@
               <span class="method">GET</span>
               <a href="/api/v1/plays/random">/api/v1/plays/random</a>
             </td>
-            <td class="muted">Random play filterable by category or success rate</td>
+            <td class="muted">Random play filterable by category, rate, or excluded slugs</td>
           </tr>
           <tr>
             <td class="mono">
@@ -82,7 +97,7 @@
               <span class="method">GET</span>
               <a href="/api/v1/stats">/api/v1/stats</a>
             </td>
-            <td class="muted">Global statistics and rankings</td>
+            <td class="muted">Global statistics and top/bottom rankings</td>
           </tr>
           <tr>
             <td class="mono">
@@ -94,13 +109,26 @@
         </table>
       </section>
       <section>
-        <h2>Plays</h2>
+        <h2>API Details</h2>
+        <ul class="facts">
+          <li><strong>Free &amp; public:</strong> No API key or signup required, read-only JSON responses with CORS enabled.</li>
+          <li><strong>Normalized rates:</strong> Numeric <code>success_rate</code> (0–100) for sorting and filtering, plus original <code>success_rate_raw</code>.</li>
+          <li><strong>Fast &amp; reliable:</strong> Redis read-through caching, <code>ETag</code> / <code>304 Not Modified</code> support, and 60 req/min rate limiting.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>All ${play_count} Plays</h2>
         <table>${play_rows}</table>
       </section>
     </main>
     <footer>
       <span>FastAPI · SQLModel · PostgreSQL · Redis</span>
-      <span><a href="/robots.txt">robots.txt</a> · <a href="/sitemap.xml">sitemap.xml</a></span>
+      <span>
+        <a href="https://github.com/himelmaj/playbook-api" rel="noopener noreferrer">GitHub</a> ·
+        <a href="https://github.com/himelmaj/playbook-api/blob/master/LICENSE" rel="noopener noreferrer">MIT License</a> ·
+        <a href="/robots.txt">robots.txt</a> ·
+        <a href="/sitemap.xml">sitemap.xml</a>
+      </span>
     </footer>
   </div>
 </body>

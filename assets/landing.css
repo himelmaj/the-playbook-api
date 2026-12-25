@@ -55,6 +55,7 @@ nav {
 .brand {
   font-weight: 600;
   letter-spacing: -0.01em;
+  color: var(--fg);
 }
 
 .nav-links {
@@ -205,4 +206,50 @@ footer {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.code {
+  margin: 0 0 0.75rem;
+  padding: 0.85rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.code:last-child {
+  margin-bottom: 0;
+}
+
+.facts,
+.steps {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.facts li,
+.steps li {
+  margin-bottom: 0.5rem;
+}
+
+.facts li:last-child,
+.steps li:last-child {
+  margin-bottom: 0;
+}
+
+.breadcrumb {
+  margin: 0 0 1rem;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.breadcrumb a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  color: var(--fg);
 }

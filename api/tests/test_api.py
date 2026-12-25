@@ -15,14 +15,32 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     root = await client.get("/")
     assert root.status_code == 200
     assert 'rel="canonical"' in root.text
+    assert 'rel="icon"' in root.text
     assert 'property="og:image"' in root.text
     assert 'href="/static/landing.css"' in root.text
+    assert 'href="/plays/the-naked-man"' in root.text
     assert "application/ld+json" in root.text
     assert '"@type": "WebAPI"' in root.text
+    assert '"isAccessibleForFree": true' in root.text
+
+    play_page = await client.get("/plays/the-naked-man")
+    assert play_page.status_code == 200
+    assert "text/html" in play_page.headers["content-type"]
+    assert "The Naked Man" in play_page.text
+    assert 'rel="canonical"' in play_page.text
+    assert "style-src 'self'" in play_page.headers["content-security-policy"]
+
+    missing_play_page = await client.get("/plays/does-not-exist")
+    assert missing_play_page.status_code == 404
 
     stylesheet = await client.get("/static/landing.css")
     assert stylesheet.status_code == 200
     assert stylesheet.headers["content-type"].startswith("text/css")
+    assert stylesheet.headers["cache-control"] == "public, max-age=86400"
+
+    favicon = await client.get("/favicon.ico")
+    assert favicon.status_code == 200
+    assert "image/svg+xml" in favicon.headers["content-type"]
 
     robots = await client.get("/robots.txt")
     assert robots.status_code == 200
@@ -32,8 +50,9 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     sitemap = await client.get("/sitemap.xml")
     assert sitemap.status_code == 200
     assert "application/xml" in sitemap.headers["content-type"]
-    assert "/api/v1/plays/the-naked-man" in sitemap.text
-    assert "/docs" in sitemap.text
+    assert "/plays/the-naked-man</loc>" in sitemap.text
+    assert "/api/v1/" not in sitemap.text
+    assert "/redoc" not in sitemap.text
 
     docs = await client.get("/docs")
     assert docs.status_code == 200
@@ -41,6 +60,11 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
 
     redoc = await client.get("/redoc")
     assert redoc.status_code == 200
+    assert redoc.headers["x-robots-tag"] == "noindex, follow"
+
+    api_list = await client.get("/api/v1/plays?per_page=1")
+    assert api_list.status_code == 200
+    assert api_list.headers["x-robots-tag"] == "noindex, nofollow"
 
     image = await client.get("/static/the-playbook.jpg")
     assert image.status_code == 200

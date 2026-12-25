@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title}</title>
+  <meta name="description" content="${description}" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="${canonical_url}" />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="${site_name}" />
+  <meta property="og:title" content="${title}" />
+  <meta property="og:description" content="${description}" />
+  <meta property="og:url" content="${canonical_url}" />
+  <meta property="og:image" content="${image_url}" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="${title}" />
+  <meta name="twitter:description" content="${description}" />
+  <meta name="twitter:image" content="${image_url}" />
+  <script type="application/ld+json">${structured_data}</script>
+  <link rel="stylesheet" href="/static/landing.css" />
+</head>
+<body>
+  <div class="shell">
+    <nav>
+      <a class="brand" href="/">Playbook API</a>
+      <div class="nav-links">
+        <a href="/">All Plays</a>
+        <a href="/docs">Swagger</a>
+        <a href="/api/v1/plays/${slug}">JSON</a>
+      </div>
+    </nav>
+    <main>
+      <section>
+        <p class="breadcrumb"><a href="/">&larr; Back to all plays</a></p>
+        <span class="eyebrow">${category}</span>
+        <h1>${play_title}</h1>
+        <div class="actions">
+          <a class="btn" href="/api/v1/plays/${slug}">View JSON</a>
+          <a class="btn btn-outline" href="/api/v1/plays/random">Random Play JSON</a>
+        </div>
+      </section>
+      <section>
+        <h2>Overview</h2>
+        <table>
+          <tr>
+            <td class="mono muted">Success rate</td>
+            <td>${success_rate_raw}</td>
+          </tr>
+          <tr>
+            <td class="mono muted">Attracts</td>
+            <td>${attracts}</td>
+          </tr>
+          <tr>
+            <td class="mono muted">Requirements</td>
+            <td>${requirements}</td>
+          </tr>
+          <tr>
+            <td class="mono muted">Prep time</td>
+            <td>${prep_time}</td>
+          </tr>
+        </table>
+      </section>
+      <section>
+        <h2>Steps</h2>
+        <ol class="steps">${steps_html}</ol>
+      </section>
+      ${extra_blocks}
+      <section>
+        <h2>API Request</h2>
+        <pre class="code"><code>curl "${base_url}/api/v1/plays/${slug}"</code></pre>
+      </section>
+    </main>
+    <footer>
+      <span>Playbook API · v${api_version}</span>
+      <span><a href="/">Home</a> · <a href="/docs">OpenAPI</a> · <a href="/sitemap.xml">sitemap.xml</a></span>
+    </footer>
+  </div>
+</body>
+</html>
