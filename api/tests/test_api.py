@@ -18,20 +18,9 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     assert 'rel="icon"' in root.text
     assert 'property="og:image"' in root.text
     assert 'href="/static/landing.css"' in root.text
-    assert 'href="/plays/the-naked-man"' in root.text
     assert "application/ld+json" in root.text
     assert '"@type": "WebAPI"' in root.text
     assert '"isAccessibleForFree": true' in root.text
-
-    play_page = await client.get("/plays/the-naked-man")
-    assert play_page.status_code == 200
-    assert "text/html" in play_page.headers["content-type"]
-    assert "The Naked Man" in play_page.text
-    assert 'rel="canonical"' in play_page.text
-    assert "style-src 'self'" in play_page.headers["content-security-policy"]
-
-    missing_play_page = await client.get("/plays/does-not-exist")
-    assert missing_play_page.status_code == 404
 
     stylesheet = await client.get("/static/landing.css")
     assert stylesheet.status_code == 200
@@ -50,7 +39,7 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     sitemap = await client.get("/sitemap.xml")
     assert sitemap.status_code == 200
     assert "application/xml" in sitemap.headers["content-type"]
-    assert "/plays/the-naked-man</loc>" in sitemap.text
+    assert "<loc>http://localhost:8000/</loc>" in sitemap.text
     assert "/api/v1/" not in sitemap.text
     assert "/redoc" not in sitemap.text
 

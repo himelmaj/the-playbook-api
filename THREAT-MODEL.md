@@ -58,10 +58,10 @@ Playbook API is an unauthenticated, read-only public REST API serving a structur
 
 ### S3 Landing page, SEO endpoints, static assets, and startup seed
 - paths: `api/app/seo.py`, `api/app/templates/**`, `assets/**`, `api/app/seed.py`
-- reached by: P1 (for `/`, `/plays/{slug}`, `/favicon.ico`, `/robots.txt`, `/sitemap.xml`, `/static/**`), P3 (for `seed.py` and `PUBLIC_BASE_URL`)
-- input: `slug` path parameter, `If-None-Match` header, static file path under `/static`, operator `PUBLIC_BASE_URL` and `data/plays.json`.
+- reached by: P1 (for `/`, `/favicon.ico`, `/robots.txt`, `/sitemap.xml`, `/static/**`), P3 (for `seed.py` and `PUBLIC_BASE_URL`)
+- input: `If-None-Match` header, static file path under `/static`, operator `PUBLIC_BASE_URL` and `data/plays.json`.
 - invariants:
-  - I10 All dynamic values rendered into HTML/XML are escaped with `html.escape`, JSON-LD escapes `<` as `\u003c`, and `/` plus `/plays/{slug}` send a strict `script-src 'none'; style-src 'self'` CSP without `'unsafe-inline'`. Enforced: `api/app/seo.py` `landing_page`, `play_detail_page`, `sitemap_xml`, `api/app/security.py` `apply_security_headers`.
+  - I10 All dynamic values rendered into HTML/XML are escaped with `html.escape`, JSON-LD escapes `<` as `\u003c`, and `/` sends a strict `script-src 'none'; style-src 'self'` CSP without `'unsafe-inline'`. Enforced: `api/app/seo.py` `landing_page`, `sitemap_xml`, `api/app/security.py` `apply_security_headers`.
   - I11 Static files are served only from the dedicated `assets` directory via Starlette `StaticFiles`. Enforced: `api/app/main.py` `create_app`.
 - sinks: HTML/XML response generation, filesystem read in `seed.py`, PostgreSQL upsert.
 

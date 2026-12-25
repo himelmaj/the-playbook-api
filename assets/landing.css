@@ -223,33 +223,15 @@ footer {
   margin-bottom: 0;
 }
 
-.facts,
-.steps {
+.facts {
   margin: 0;
   padding-left: 1.25rem;
 }
 
-.facts li,
-.steps li {
+.facts li {
   margin-bottom: 0.5rem;
 }
 
-.facts li:last-child,
-.steps li:last-child {
+.facts li:last-child {
   margin-bottom: 0;
-}
-
-.breadcrumb {
-  margin: 0 0 1rem;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.breadcrumb a {
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.breadcrumb a:hover {
-  color: var(--fg);
 }

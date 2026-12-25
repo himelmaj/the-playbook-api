@@ -130,7 +130,7 @@ def apply_security_headers(headers: MutableHeaders, path: str, enable_hsts: bool
     headers["X-Frame-Options"] = "DENY"
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
-    if path == "/" or path.startswith("/plays/"):
+    if path == "/":
         headers["Content-Security-Policy"] = _LANDING_CSP
     if enable_hsts:
         headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"

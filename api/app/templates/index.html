@@ -39,7 +39,7 @@
           <h1>The Playbook REST API</h1>
           <p class="lead">
             Free public REST API for Barney Stinson's plays (<em>How I Met Your Mother</em>).
-            Filter 36 plays by numeric success rate, search by text, or fetch a random play as JSON.
+            Filter plays by numeric success rate, search by text, or fetch a random play as JSON.
           </p>
           <div class="actions">
             <a class="btn" href="/docs">Explore OpenAPI Docs</a>
@@ -115,10 +115,6 @@
           <li><strong>Normalized rates:</strong> Numeric <code>success_rate</code> (0–100) for sorting and filtering, plus original <code>success_rate_raw</code>.</li>
           <li><strong>Fast &amp; reliable:</strong> Redis read-through caching, <code>ETag</code> / <code>304 Not Modified</code> support, and 60 req/min rate limiting.</li>
         </ul>
-      </section>
-      <section>
-        <h2>All ${play_count} Plays</h2>
-        <table>${play_rows}</table>
       </section>
     </main>
     <footer>
