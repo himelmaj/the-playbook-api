@@ -668,13 +668,7 @@
       }
     ],
     "callouts": [],
-    "extra_sections": [
-      {
-        "heading": "WHY DOES THIS WORK?",
-        "text": "Here's why.\nWhat makes women horny?",
-        "visual_description": "A three-circle Venn diagram captioned \"What makes women horny?\" with circles labeled \"FAME\" (top left), \"MONEY\" (top right), and \"CHOCOLATE\" (bottom). The pairwise overlaps are labeled \"Bill Gates\" (FAME + MONEY), \"Famous Amos\" (FAME + CHOCOLATE), and \"David J. West, CEO, Hershey Company\" (MONEY + CHOCOLATE). The center overlap of all three circles is labeled \"Willy Wonka\"."
-      }
-    ],
+    "extra_sections": [],
     "footnotes": []
   },
   {
@@ -948,13 +942,7 @@
       }
     ],
     "callouts": [],
-    "extra_sections": [
-      {
-        "heading": "ILLUSTRATION",
-        "text": "",
-        "visual_description": "A two-panel black-and-white line drawing illustrating 'The Mannequin' play. In the top panel, a man in a suit stands frozen like a mannequin inside a store window display in front of a large 'SALE' sign while a woman carrying shopping bags walks past and looks up at him. In the bottom panel, the man comes to life inside the window, waving with one hand and blowing a kiss with the other, while the woman drops her bags on the sidewalk and clasps her hands in infatuation with small black hearts floating around her head."
-      }
-    ],
+    "extra_sections": [],
     "footnotes": []
   },
   {
@@ -1373,13 +1361,7 @@
         "text": "Be sure to choose a flattering artist and do yourself a favor by springing for Belgian linen instead of your run-of-the-mill canvas: this is something you'll want to display with pride for many years to come."
       }
     ],
-    "extra_sections": [
-      {
-        "heading": "ILLUSTRATION",
-        "text": "",
-        "visual_description": "Line drawing of a man in a suit standing with hands on his hips beside a large ornate framed museum portrait of himself dressed in a military uniform with epaulets, a goofy velvet hat, and holding an elephant gun, while two women stand to the right looking admiringly at the portrait and glancing at him, with a small wall plaque and potted plant nearby."
-      }
-    ],
+    "extra_sections": [],
     "footnotes": [
       {
         "marker": "*",

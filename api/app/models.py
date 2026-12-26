@@ -44,10 +44,6 @@ class PlayExtraSection(SQLModel):
     heading: str = Field(description="Section title such as WHY DOES THIS WORK?.")
     text: str = Field(default="", description="Section prose content.")
     items: list[str] | None = Field(default=None, description="Optional bullet list.")
-    visual_description: str | None = Field(
-        default=None,
-        description="Description of an accompanying diagram or illustration.",
-    )
 
 
 class PlayFootnote(SQLModel):

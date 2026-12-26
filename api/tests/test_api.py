@@ -173,6 +173,31 @@ async def test_get_play_by_id_and_slug(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_no_illustration_or_visual_descriptions_in_schema_or_plays(
+    client: AsyncClient,
+) -> None:
+    spec = await client.get("/openapi.json")
+    assert spec.status_code == 200
+    extra_schema = spec.json()["components"]["schemas"]["PlayExtraSection"]["properties"]
+    assert "visual_description" not in extra_schema
+
+    response = await client.get("/api/v1/plays?per_page=100")
+    assert response.status_code == 200
+    plays = response.json()["data"]
+    assert len(plays) == 36
+
+    by_slug = {play["slug"]: play for play in plays}
+    for slug in ("the-grandpa-wonka", "the-mannequin", "the-portrait"):
+        assert by_slug[slug]["extra_sections"] == []
+
+    assert len(by_slug["the-rumspringa"]["extra_sections"]) == 1
+    for play in plays:
+        for section in play["extra_sections"]:
+            assert "visual_description" not in section
+            assert section["heading"].upper() != "ILLUSTRATION"
+
+
+@pytest.mark.asyncio
 async def test_random_play_supports_filters_and_no_store(client: AsyncClient) -> None:
     response = await client.get(
         "/api/v1/plays/random?category=Plays%20for%20the%20Beginner&min_success_rate=60"
