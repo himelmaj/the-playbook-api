@@ -13,7 +13,7 @@ from app.config import Settings, get_settings
 seo_router = APIRouter(include_in_schema=False)
 
 _LANDING_TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "index.html"
-_REPO_URL = "https://github.com/himelmaj/the-playbook-api"
+_REPO_URL = "https://github.com/himel-studio/the-playbook-api"
 _LICENSE_URL = f"{_REPO_URL}/blob/master/LICENSE"
 
 
