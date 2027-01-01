@@ -112,7 +112,7 @@ async def about_page(
     html = _about_template().substitute(canonical_url=escape(f"{_base_url(settings)}/about"))
     encoded = html.encode("utf-8")
     etag = make_etag(encoded)
-    headers = {"Cache-Control": "public, max-age=300", "ETag": etag}
+    headers = {"Cache-Control": "public, max-age=300, no-transform", "ETag": etag}
     if _etag_matches(request, etag):
         return Response(status_code=304, headers=headers)
     return Response(content=encoded, media_type="text/html; charset=utf-8", headers=headers)
