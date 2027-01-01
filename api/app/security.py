@@ -3,13 +3,13 @@ import re
 import time
 import uuid
 
-import orjson
 from fastapi import status
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.cache import CacheClient
 from app.config import Settings
+from app.json_codec import dump_json
 
 _LANDING_CSP = (
     "default-src 'self'; "
@@ -188,7 +188,7 @@ class SecurityAndRateLimitMiddleware:
                 )
             if not rate_info[0]:
                 _, remaining, reset_at, retry_after = rate_info
-                body = orjson.dumps(
+                body = dump_json(
                     {
                         "detail": "Rate limit exceeded. Try again later.",
                         "status": status.HTTP_429_TOO_MANY_REQUESTS,

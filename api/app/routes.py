@@ -3,7 +3,6 @@ import random
 import time
 from typing import Any
 
-import orjson
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from sqlalchemy import func, text
 from sqlmodel import select
@@ -12,6 +11,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.cache import CacheClient, get_cache, make_etag
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.json_codec import dump_json
 from app.models import (
     CategorySummary,
     ErrorResponse,
@@ -254,7 +254,7 @@ async def get_random_play(
 
     chosen = random.choice(candidates)
     return Response(
-        content=orjson.dumps(chosen),
+        content=dump_json(chosen),
         media_type="application/json",
         headers={
             "Cache-Control": "no-store",
@@ -351,7 +351,7 @@ async def list_plays(
             has_prev=page > 1 and total_pages > 0,
         ).model_dump(mode="json"),
     }
-    raw = orjson.dumps(payload)
+    raw = dump_json(payload)
     return _cached_json_response(request, raw, cache_status=cache_status, max_age=60)
 
 
@@ -399,7 +399,7 @@ async def get_play(
             detail=f"Play '{identifier}' not found.",
         )
 
-    raw = orjson.dumps(matched)
+    raw = dump_json(matched)
     return _cached_json_response(request, raw, cache_status=cache_status, max_age=300)
 
 
@@ -425,7 +425,7 @@ async def list_categories(
         return _cached_json_response(request, cached_bytes, cache_status="HIT", max_age=300)
 
     categories = await _fetch_categories(session)
-    raw = orjson.dumps([item.model_dump(mode="json") for item in categories])
+    raw = dump_json([item.model_dump(mode="json") for item in categories])
     await cache.set_bytes(cache_key, raw)
     return _cached_json_response(request, raw, cache_status="MISS", max_age=300)
 
@@ -511,7 +511,7 @@ async def get_stats(
         lowest_plays=[to_rank(play) for play in lowest_rows],
         categories=categories,
     )
-    raw = orjson.dumps(payload.model_dump(mode="json"))
+    raw = dump_json(payload.model_dump(mode="json"))
     await cache.set_bytes(cache_key, raw)
     return _cached_json_response(request, raw, cache_status="MISS", max_age=300)
 

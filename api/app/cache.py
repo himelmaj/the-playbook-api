@@ -1,13 +1,14 @@
 import hashlib
+import json
 import logging
 import time
 from typing import Any
 
-import orjson
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.config import get_settings
+from app.json_codec import dump_json
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ class CacheClient:
             self._client = None
 
     def make_key(self, namespace: str, *parts: Any) -> str:
-        raw = orjson.dumps(parts, option=orjson.OPT_SORT_KEYS)
+        raw = dump_json(parts, sort_keys=True)
         digest = hashlib.sha256(raw).hexdigest()[:24]
         return f"{self._prefix}:{namespace}:{digest}"
 
@@ -83,10 +84,10 @@ class CacheClient:
 
     async def get_json(self, key: str) -> Any | None:
         payload = await self.get_bytes(key)
-        return None if payload is None else orjson.loads(payload)
+        return None if payload is None else json.loads(payload)
 
     async def set_json(self, key: str, value: Any, ttl: int | None = None) -> None:
-        await self.set_bytes(key, orjson.dumps(value), ttl=ttl)
+        await self.set_bytes(key, dump_json(value), ttl=ttl)
 
     async def check_rate_limit(
         self, client_key: str, limit: int, window_seconds: int

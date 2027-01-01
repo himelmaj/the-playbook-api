@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: always
+    cpus: 0.5
     mem_limit: 512m
     pids_limit: 128
     security_opt:
@@ -26,6 +27,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: always
+    cpus: 0.25
     mem_limit: 256m
     pids_limit: 64
     security_opt:
@@ -63,6 +65,7 @@ services:
         API_VERSION: ${API_VERSION:-1.0.0}
     restart: always
     read_only: true
+    cpus: 1.0
     mem_limit: 512m
     pids_limit: 128
     cap_drop:

@@ -1,0 +1,28 @@
+name: Dependency Security
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependency auditor
+        run: python -m pip install pip-audit==2.10.1
+      - name: Audit production lockfile
+        run: pip-audit --disable-pip --require-hashes --vulnerability-service osv -r api/requirements.txt
+      - name: Audit development lockfile
+        run: pip-audit --disable-pip --require-hashes --vulnerability-service osv -r api/requirements-dev.txt
