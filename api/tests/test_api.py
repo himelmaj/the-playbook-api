@@ -19,8 +19,19 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     assert 'property="og:image"' in root.text
     assert 'href="/static/landing.css"' in root.text
     assert "application/ld+json" in root.text
+    assert 'href="/about"' in root.text
     assert '"@type": "WebAPI"' in root.text
     assert '"isAccessibleForFree": true' in root.text
+
+    about = await client.get("/about")
+    assert about.status_code == 200
+    assert "<h1>About</h1>" in about.text
+    assert 'href="mailto:info@himel.studio"' in about.text
+    assert 'href="https://himel.studio"' in about.text
+    assert 'href="http://localhost:8000/about"' in about.text
+    assert "script-src 'none'" in about.headers["content-security-policy"]
+    cached_about = await client.get("/about", headers={"If-None-Match": about.headers["etag"]})
+    assert cached_about.status_code == 304
 
     stylesheet = await client.get("/static/landing.css")
     assert stylesheet.status_code == 200
@@ -40,6 +51,7 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     assert sitemap.status_code == 200
     assert "application/xml" in sitemap.headers["content-type"]
     assert "<loc>http://localhost:8000/</loc>" in sitemap.text
+    assert "/about</loc>" in sitemap.text
     assert "/api/v1/" not in sitemap.text
     assert "/redoc" not in sitemap.text
 

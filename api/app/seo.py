@@ -13,6 +13,7 @@ from app.config import Settings, get_settings
 seo_router = APIRouter(include_in_schema=False)
 
 _LANDING_TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "index.html"
+_ABOUT_TEMPLATE_PATH = _LANDING_TEMPLATE_PATH.with_name("about.html")
 _REPO_URL = "https://github.com/himel-studio/the-playbook-api"
 _LICENSE_URL = f"{_REPO_URL}/blob/master/LICENSE"
 
@@ -20,6 +21,11 @@ _LICENSE_URL = f"{_REPO_URL}/blob/master/LICENSE"
 @lru_cache(maxsize=1)
 def _landing_template() -> Template:
     return Template(_LANDING_TEMPLATE_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def _about_template() -> Template:
+    return Template(_ABOUT_TEMPLATE_PATH.read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=1)
@@ -98,6 +104,20 @@ async def landing_page(
     return Response(content=raw_html, media_type="text/html; charset=utf-8", headers=headers)
 
 
+@seo_router.get("/about", response_class=HTMLResponse)
+async def about_page(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    html = _about_template().substitute(canonical_url=escape(f"{_base_url(settings)}/about"))
+    encoded = html.encode("utf-8")
+    etag = make_etag(encoded)
+    headers = {"Cache-Control": "public, max-age=300", "ETag": etag}
+    if _etag_matches(request, etag):
+        return Response(status_code=304, headers=headers)
+    return Response(content=encoded, media_type="text/html; charset=utf-8", headers=headers)
+
+
 @seo_router.get("/favicon.ico")
 async def favicon_ico() -> Response:
     payload = _load_favicon_bytes()
@@ -132,6 +152,7 @@ async def sitemap_xml(settings: Settings = Depends(get_settings)) -> Response:
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         f"<url><loc>{escape(base)}/</loc></url>\n"
+        f"<url><loc>{escape(base)}/about</loc></url>\n"
         "</urlset>\n"
     )
     return Response(
