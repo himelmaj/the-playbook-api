@@ -27,7 +27,8 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     assert about.status_code == 200
     assert "no-transform" in about.headers["cache-control"]
     assert "<h1>About</h1>" in about.text
-    assert 'href="mailto:info@himel.studio"' in about.text
+    assert "info@himel.studio" in about.text
+    assert "mailto:" not in about.text
     assert 'href="https://himel.studio"' in about.text
     assert 'href="http://localhost:8000/about"' in about.text
     assert "script-src 'none'" in about.headers["content-security-policy"]
