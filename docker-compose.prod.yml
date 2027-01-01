@@ -74,6 +74,11 @@ services:
       - /tmp:rw,noexec,nosuid,size=32m
     security_opt:
       - no-new-privileges:true
+    networks:
+      default: {}
+      playbook_link:
+        aliases:
+          - the-playbook-api-internal
     depends_on:
       postgres:
         condition: service_healthy
@@ -111,6 +116,11 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  playbook_link:
+    name: the-playbook-link
+    external: true
 
 volumes:
   pgdata:

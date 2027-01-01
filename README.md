@@ -116,10 +116,13 @@ Use [docker-compose.prod.yml](docker-compose.prod.yml) for a hardened production
 
 ```bash
 cp .env.prod.example .env
+docker network inspect the-playbook-link >/dev/null 2>&1 || docker network create --internal the-playbook-link
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Behind Nginx, Caddy, Traefik, or Coolify with HTTPS, configure `PUBLIC_BASE_URL=https://your-domain.com`, `ALLOWED_HOSTS=["your-domain.com"]`, and `TRUSTED_PROXIES` with your proxy IP/CIDR to enable HSTS, HTTPS canonicals, and safe proxy rate limiting.
+Behind Nginx, Caddy, Traefik, or Coolify with HTTPS, configure `PUBLIC_BASE_URL=https://your-domain.com`, `ALLOWED_HOSTS=["your-domain.com","the-playbook-api-internal"]`, and `TRUSTED_PROXIES` with your proxy IP/CIDR to enable HSTS, HTTPS canonicals, and safe proxy rate limiting.
+
+The production API joins the external internal-only `the-playbook-link` network under the alias `the-playbook-api-internal`. The web container can use `http://the-playbook-api-internal:8000` instead of the public URL; create the network once on the same Docker host. PostgreSQL and Redis stay on the API's default network only. Do not add the shared link network to trusted proxy ranges.
 
 ## Testing & Quality
 
