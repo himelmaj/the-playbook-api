@@ -20,6 +20,7 @@ async def test_seo_landing_robots_sitemap_and_docs(client: AsyncClient) -> None:
     assert 'href="/static/landing.css"' in root.text
     assert "application/ld+json" in root.text
     assert 'href="/about"' in root.text
+    assert 'href="https://himel.studio"' in root.text
     assert '"@type": "WebAPI"' in root.text
     assert '"isAccessibleForFree": true' in root.text
 
